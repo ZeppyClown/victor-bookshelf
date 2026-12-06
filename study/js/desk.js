@@ -66,12 +66,21 @@
       <p class="sr-only" aria-live="polite" data-ref="announce"></p>
 
       <form class="timer-setup" data-ref="setup" novalidate>
-        <fieldset class="duration-fields">
-          <legend>Total session</legend>
-          <label><span>Hours</span><input type="text" name="hours" inputmode="numeric" maxlength="1" value="0" aria-describedby="duration-hint"></label>
-          <label><span>Minutes</span><input type="text" name="minutes" inputmode="numeric" maxlength="2" value="20" aria-describedby="duration-hint"></label>
-          <label class="duration-break"><span>Break (min)</span><input type="text" name="break" inputmode="numeric" maxlength="2" value="5" aria-describedby="duration-hint"></label>
+        <fieldset class="block-presets">
+          <legend>Total study block</legend>
+          <label><input type="radio" name="block" value="60"><span>1 hr</span></label>
+          <label><input type="radio" name="block" value="120"><span>2 hr</span></label>
+          <label><input type="radio" name="block" value="180"><span>3 hr</span></label>
+          <label><input type="radio" name="block" value="custom"><span>Custom</span></label>
         </fieldset>
+        <div class="duration-fields block-custom" data-ref="blockCustom" hidden>
+          <label><span>Total hours</span><input type="text" name="hours" inputmode="numeric" maxlength="2" value="2"></label>
+          <label><span>Total minutes</span><input type="text" name="minutes" inputmode="numeric" maxlength="2" value="0"></label>
+        </div>
+        <div class="duration-fields block-round">
+          <label><span>Focus per round (min)</span><input type="text" name="focus" inputmode="numeric" maxlength="3" value="45"></label>
+          <label class="duration-break"><span>Break per round (min)</span><input type="text" name="break" inputmode="numeric" maxlength="2" value="15"></label>
+        </div>
         <p class="hint" id="duration-hint" data-ref="hint"></p>
         <button type="submit" class="btn btn-primary btn-wide" data-ref="startBtn">Start focus</button>
       </form>
@@ -145,32 +154,37 @@
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch {}
     const setup = $.setup;
-    const savedTotal = Number(prefs.total) || 20;
+    const savedTotal = Number(prefs.total) || 120;
+    const preset = [60,120,180].includes(savedTotal) ? String(savedTotal) : 'custom';
+    setup.querySelector(`input[name=block][value="${prefs.block === 'custom' ? 'custom' : preset}"]`).checked = true;
     setup.elements.hours.value = Math.floor(savedTotal / 60);
     setup.elements.minutes.value = savedTotal % 60;
-    setup.elements.break.value = prefs.brk || 5;
+    setup.elements.focus.value = prefs.focus || (prefs.total && !prefs.block ? Math.max(1, savedTotal - (prefs.brk || 5)) : 45);
+    setup.elements.break.value = prefs.brk || 15;
     const readMinutes = input => /^\d+$/.test(input.value.trim()) ? Number(input.value) : NaN;
     const durationText = value => {
       const hours = Math.floor(value / 60), minutes = value % 60;
       return [hours && `${hours} hr`, minutes && `${minutes} min`].filter(Boolean).join(' ');
     };
     function chosen() {
+      const block = setup.elements.block.value;
       const hours = setup.elements.hours.value === '' ? 0 : readMinutes(setup.elements.hours);
       const minutes = setup.elements.minutes.value === '' ? 0 : readMinutes(setup.elements.minutes);
-      const breakMin = readMinutes(setup.elements.break);
-      const total = hours * 60 + minutes, focusMin = total - breakMin;
-      return {total, focusMin, breakMin, ok: Number.isInteger(hours) && hours <= 4 &&
-        Number.isInteger(minutes) && minutes <= 59 && Number.isInteger(breakMin) &&
-        focusMin >= 1 && focusMin <= 180 && breakMin >= 1 && breakMin <= 60};
+      const total = block === 'custom' ? (minutes < 60 ? hours * 60 + minutes : NaN) : Number(block);
+      const focusMin = readMinutes(setup.elements.focus), breakMin = readMinutes(setup.elements.break);
+      const rounds = window.StudyRules.roundPlan(total,focusMin,breakMin);
+      return {block,total,focusMin,breakMin,rounds,ok:!!rounds.length};
     }
     function updateSetup(save) {
       const c = chosen();
-      $.hint.textContent = c.ok ? `${durationText(c.focusMin)} focus · ${durationText(c.breakMin)} break`
-        : c.breakMin >= c.total ? 'The break must be shorter than the session.'
-        : 'Use 0–59 minutes and a 1–60 min break. Focus can be up to 3 hours.';
+      $.blockCustom.hidden = c.block !== 'custom';
+      const last = c.rounds.at(-1);
+      const short = last && (last.focusMin !== c.focusMin || last.breakMin !== c.breakMin);
+      $.hint.textContent = c.ok ? `${plural(c.rounds.length,'round')} · ${durationText(c.total)} total${short ? ' · shorter last round' : ''}`
+        : 'Enter a total up to 24 hours, 1–180 min of focus and 1–60 min of break.';
       $.startBtn.disabled = busy || locked || !c.ok;
       if (save === true && c.ok) {
-        try { localStorage.setItem(PREFS, JSON.stringify({total:c.total,brk:c.breakMin})); } catch {}
+        try { localStorage.setItem(PREFS, JSON.stringify({block:c.block,total:c.total,focus:c.focusMin,brk:c.breakMin})); } catch {}
       }
       if (!state || state.session.phase === 'idle') tick(true);
     }
@@ -283,7 +297,7 @@
       const c = chosen();
       if (!c.ok || busy) { updateSetup(); return; }
       lastNote = '';
-      call(api.startSession(c.focusMin, c.breakMin), $.timerNote, 'Couldn’t start the timer. Please try again.')
+      call(api.startSession(c.focusMin, c.breakMin, c.total), $.timerNote, 'Couldn’t start the timer. Please try again.')
         .then(s => { if (s && s.session.phase === 'focus') $.abandonBtn.focus(); });
     });
     $.abandonBtn.addEventListener('click', () => openConfirm());
@@ -354,7 +368,7 @@
       let text, frac = 0;
       if (phase === 'idle') {
         const duration = chosen();
-        text = duration.ok ? fmt(duration.focusMin * 60000) : '—';
+        text = duration.ok ? fmt(duration.total * 60000) : '—';
       } else {
         const now = serverNow(), left = sess.phaseEndsAt - now, span = Math.max(1, sess.phaseEndsAt - sess.phaseStartedAt);
         text = fmt(left);
@@ -363,6 +377,9 @@
           refreshAt = Date.now() + 2000;
           if (api && api.getState) api.getState().then(accept, () => {});
         }
+      }
+      if (sess.rounds && phase !== 'idle') {
+        $.phaseSub.textContent = `Round ${sess.round + 1} of ${sess.rounds.length}`;
       }
       if (force || text !== lastShown) {
         lastShown = text;
