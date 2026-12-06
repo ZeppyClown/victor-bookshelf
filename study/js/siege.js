@@ -336,6 +336,51 @@
       return (glow = c);
     }
 
+    function drawTowerEffect(it, scale) {
+      const {type, angle, mark, firing, shot} = it.tower;
+      if (!mark || !firing || rm) return;
+      const sprite = atlas.sprite(it.sid);
+      const [mx, my] = sprite?.muzzle || [0, -24];
+      const x = it.p.x + (it.flip ? -mx : mx) * scale, y = it.p.y + my * scale;
+      const progress = Math.min(1, shot * 2);
+      const px = mark.x - x, py = mark.y - y;
+
+      if (type === 'searchlight') {
+        // A short pool of light at the lamp. The native cone is drawn down-right.
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y));
+        ctx.rotate(angle - Math.atan2(72, 96));
+        ctx.globalAlpha = Math.sin(Math.PI * progress) * .8;
+        const coneScale = Math.floor(Math.min(scale * .34, Math.hypot(px, py) / 120) * 16) / 16;
+        if (coneScale > 0) atlas.draw(ctx, 'fx_beam', 0, 0, coneScale, 0);
+        ctx.restore();
+        return;
+      }
+
+      if (type === 'tesla') {
+        // The firing sprite lights up the coil. A quick zap bursts on the target.
+        if (progress < .7) {
+          ctx.save();
+          ctx.globalAlpha = Math.sin(Math.PI * progress / .7);
+          atlas.draw(ctx, 'fx_arc', mark.x, mark.y, scale * .65, Math.floor(progress * 5));
+          ctx.restore();
+        }
+        return;
+      }
+
+      const cannon = type === 'cannon';
+      if (progress < .72) {
+        const t = progress / .72;
+        const lift = cannon ? Math.sin(Math.PI * t) * 9 * scale : 0;
+        atlas.draw(ctx, cannon ? 'pj_shell' : 'pj_tracer',
+          x + px * t, y + py * t - lift, scale, Math.floor(t * 2));
+      } else {
+        const t = (progress - .72) / .28;
+        atlas.draw(ctx, cannon ? 'fx_blast' : 'fx_spark', mark.x, mark.y,
+          scale * .6, Math.floor(t * (cannon ? 5 : 3)));
+      }
+    }
+
     // ----- render -----
     function render() {
       const s = cam.scale, W = cam.W, H = cam.H, now = rm ? 0 : Date.now();
@@ -416,35 +461,7 @@
           if (sp && sp.frames > 1 && !rm) anims.push({ id: fid, frame: atlas.frameAt(fid, now) });
         }
         if (d && d.lights && it.r) for (const l of d.lights) lamps.push({ x: it.r.x + l.x * s, y: it.r.y + l.y * s });
-        if (it.tower?.mark) {
-          const {type,angle,mark,firing,shot} = it.tower;
-          const sp = atlas.sprite(it.sid), muzzle = sp?.muzzle || [0,-24];
-          const pivotY = it.p.y + (muzzle[1] || -24) * s;
-          const length = (firing && type === 'cannon' ? 8 : 12) * s;
-          ctx.save();
-          ctx.translate(it.p.x, pivotY);
-          ctx.rotate(angle);
-          ctx.fillStyle = '#302a2a';
-          ctx.fillRect(0,-3*s,length,6*s);
-          ctx.fillStyle = type === 'tesla' ? '#91eaff' : '#d8b77b';
-          ctx.fillRect(0,-2*s,length,2*s);
-          ctx.restore();
-          if (firing) {
-            const x = it.p.x + Math.cos(angle)*length, y = pivotY + Math.sin(angle)*length;
-            ctx.save();
-            if (type === 'searchlight' || type === 'tesla') {
-              ctx.strokeStyle = type === 'tesla' ? '#91eaff' : 'rgba(255,230,144,.38)';
-              ctx.lineWidth = (type === 'tesla' ? 2 : 9) * s;
-              ctx.beginPath(); ctx.moveTo(x,y);
-              if (type === 'tesla') ctx.lineTo((x+mark.x)/2+3*s,(y+mark.y)/2-8*s);
-              ctx.lineTo(mark.x,mark.y); ctx.stroke();
-            } else {
-              const f = Math.min(1, shot * 2);
-              atlas.draw(ctx,type === 'cannon' ? 'pj_shell' : 'pj_tracer', x+(mark.x-x)*f,y+(mark.y-y)*f,s,Math.floor(f*2));
-            }
-            ctx.restore();
-          }
-        }
+        if (it.tower) drawTowerEffect(it, s);
         if (it.tower) bars.push({ x: it.p.x, y: it.p.y - (artTop(it.sid, 80) + 3) * s, frac: it.tower.frac });
         if (it.unit && it.unit.maxHp > 0 && it.unit.hp < it.unit.maxHp) {
           const sp = atlas.sprite(it.sid);
