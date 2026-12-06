@@ -1,14 +1,12 @@
 // Shelf sync + Gemini "add a book" agent. Secrets: GEMINI_KEY, EDIT_PASSWORD. KV binding: SHELF.
 const SHELVES = ['read', 'rec', 'reading'];
-const MOTIFS = ['sun', 'waves', 'mountain', 'rings', 'stripes', 'moon', 'tree', 'grid'];
 const STYLES = ['solid', 'band', 'frame', 'dark', 'paper'], TYPES = ['serif', 'sans', 'italic'];
 const DESIGN_RULES = `Design (so every book on the shelf looks different, like its real edition):
 - cover: the dominant background colour of the book's best-known English cover, as #RRGGBB.
 - ink: the colour of the title lettering on that cover, as #RRGGBB.
 - accent and accent2: two other colours from that cover, as #RRGGBB. Do not default to blue and red; use the real cover's colours.
 - style: how the spine looks. solid = spine filled with the cover colour; band = pale paper spine with cover-coloured bands at top and bottom; frame = pale spine with a cover-coloured border; dark = black spine; paper = pale spine with coloured title. Pick the one closest to the real book.
-- type: title lettering. serif = classic serif capitals; sans = bold modern sans-serif capitals; italic = elegant serif italic, mixed case.
-- motif: the simple shape that best evokes the book.`;
+- type: title lettering. serif = classic serif capitals; sans = bold modern sans-serif capitals; italic = elegant serif italic, mixed case.`;
 
 const SYSTEM = `You catalogue real, published books for a personal bookshelf website.
 The user may name one book or several (separated by commas, semicolons, "and" or new lines). Return one entry in "books" per requested book, in the order given, at most 8.
@@ -29,15 +27,15 @@ const BOOK = {
     found: { type: 'BOOLEAN' }, title: { type: 'STRING' }, author: { type: 'STRING' },
     year: { type: 'INTEGER' }, genre: { type: 'STRING' }, pages: { type: 'INTEGER' },
     synopsis: { type: 'STRING' }, credit: { type: 'STRING' }, link: { type: 'STRING' },
-    accent: { type: 'STRING' }, accent2: { type: 'STRING' }, motif: { type: 'STRING', enum: MOTIFS },
+    accent: { type: 'STRING' }, accent2: { type: 'STRING' },
     cover: { type: 'STRING' }, ink: { type: 'STRING' }, style: { type: 'STRING', enum: STYLES }, type: { type: 'STRING', enum: TYPES },
   },
-  required: ['found', 'title', 'author', 'year', 'genre', 'pages', 'synopsis', 'credit', 'link', 'accent', 'accent2', 'motif', 'cover', 'ink', 'style', 'type'],
+  required: ['found', 'title', 'author', 'year', 'genre', 'pages', 'synopsis', 'credit', 'link', 'accent', 'accent2', 'cover', 'ink', 'style', 'type'],
 };
 // Design only, for books added before the design fields existed.
-const LOOK = { type: 'OBJECT', properties: { id: { type: 'STRING' }, accent: { type: 'STRING' }, accent2: { type: 'STRING' }, motif: { type: 'STRING', enum: MOTIFS },
+const LOOK = { type: 'OBJECT', properties: { id: { type: 'STRING' }, accent: { type: 'STRING' }, accent2: { type: 'STRING' },
   cover: { type: 'STRING' }, ink: { type: 'STRING' }, style: { type: 'STRING', enum: STYLES }, type: { type: 'STRING', enum: TYPES } },
-  required: ['id', 'accent', 'accent2', 'motif', 'cover', 'ink', 'style', 'type'] };
+  required: ['id', 'accent', 'accent2', 'cover', 'ink', 'style', 'type'] };
 const LOOK_SCHEMA = { type: 'OBJECT', properties: { books: { type: 'ARRAY', items: LOOK } }, required: ['books'] };
 const LOOK_SYSTEM = `You design book spines for a personal bookshelf website. For each book given (id, title, author), recall its best-known English cover (use Google Search if unsure) and return its design, keeping the given id.
 ` + DESIGN_RULES;
@@ -71,7 +69,7 @@ const hex = (v, d = '') => {
   if (/^[0-9a-f]{8}$/i.test(h)) h = h.slice(0, 6);
   return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toUpperCase() : d;
 };
-const look = g => ({ pal: [hex(g.accent), hex(g.accent2)], motif: MOTIFS.includes(g.motif) ? g.motif : 'sun',
+const look = g => ({ pal: [hex(g.accent), hex(g.accent2)],
   bg: hex(g.cover), ink: hex(g.ink), st: STYLES.includes(g.style) ? g.style : '', ty: TYPES.includes(g.type) ? g.type : '' });
 
 async function loadState(env) {
@@ -125,7 +123,7 @@ async function verifyLogin(env, body, allowed) {
 
 // Google Search grounding lets Gemini find books newer than its training data; plain call is the fallback.
 async function askGemini(env, query, search = true, system = SYSTEM, schema = SCHEMA) {
-  const model = env.GEMINI_MODEL || 'gemini-4-hydrogen';
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const r = await fetch(`${env.GEMINI_BASE || "https://generativelanguage.googleapis.com"}/v1beta/models/${model}:generateContent`, {
     method: 'POST', signal: AbortSignal.timeout(40000),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
@@ -136,7 +134,7 @@ async function askGemini(env, query, search = true, system = SYSTEM, schema = SC
       generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.3 },
     }),
   });
-  if (search && r.status >= 400 && r.status !== 429) return askGemini(env, query, false, system, schema);
+  if (search && r.status >= 400) return askGemini(env, query, false, system, schema);   // incl. 429: Search has its own daily allowance (1.5K), the model's is larger
   if (r.status === 429) throw new Error('Gemini’s rate limit was reached. Try again in a minute, or tomorrow if today’s requests are used up.');
   if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const j = await r.json();
@@ -169,7 +167,7 @@ async function googleBooks(t, au, env) {
   if (!v) return null;
   const il = v.imageLinks || {};
   return { year: parseInt(v.publishedDate), pages: v.pageCount, publisher: v.publisher, isbn: (v.industryIdentifiers || []).find(i => i.type === 'ISBN_13')?.identifier,
-    img: (il.thumbnail || il.smallThumbnail || '').replace('&edge=curl', ''), url: v.infoLink || '' };
+    img: (il.thumbnail || il.smallThumbnail) ? (il.thumbnail || il.smallThumbnail).replace('&edge=curl', '') + '&fife=w800' : '', url: v.infoLink || '' };
 }
 // Returns the Gemini entry with catalogue facts taking priority.
 async function enrich(e, env) {
@@ -197,7 +195,7 @@ function toBook(g, books) {
     url,
     cta: url ? (yt ? 'Watch the talk' : 'Read more') : '',
     ...look(g),
-    ...catFields(g),
+    ...catFields(g), ck: 2,
   };
 }
 
@@ -217,6 +215,14 @@ export default {
     const { pathname } = new URL(req.url);
     try {
       if (req.method === 'GET' && pathname === '/state') return json(await loadState(env));
+      if (req.method === 'GET' && pathname === '/img') {             // cover images from catalogue hosts only, with CORS, so the page can read their colours
+        const u = safeImg(new URL(req.url).searchParams.get('u') || '');
+        if (!u) return json({ error: 'Not a cover image' }, 400);
+        const r = await fetch(u, { cf: { cacheTtl: 604800, cacheEverything: true }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+        const type = r?.headers.get('content-type') || '';
+        if (!r?.ok || !/^image\/(jpeg|png|webp|gif)/.test(type)) return json({ error: 'Cover unavailable' }, 502);
+        return new Response(r.body, { headers: { ...cors, 'access-control-allow-origin': '*', 'content-type': type, 'cache-control': 'public, max-age=604800' } });
+      }
       if (req.method === 'GET' && pathname === '/quota') return json(quotaInfo(await quota(env)));
       if (req.method === 'POST' && pathname === '/pk/options') return json({ challenge: await newChallenge(env, 'get') });
       if (req.method === 'POST' && pathname === '/pk/login') {
@@ -293,12 +299,12 @@ export default {
         return json(await saveState(env, s));
       }
       if (req.method === 'POST' && pathname === '/enrich') {          // backfill catalogue data for books added earlier
-        const todo = s.books.filter(b => !b.src).slice(0, 25);
+        const todo = s.books.filter(b => !b.img && b.ck !== 2).slice(0, 25);   // ck 2 = checked with Google Books too
         const done = await Promise.all(todo.map(async b => {
           const e = await enrich({ title: b.t, author: b.au, year: b.y, pages: parseInt(b.len) || 0, link: b.url }, env);
-          if (!e._src) return [b.id, { src: [] }];
+          if (!e._src) return [b.id, { src: [], ck: 2 }];
           let url = str(e.link, 300); try { if (new URL(url).protocol !== 'https:') url = ''; } catch { url = ''; }
-          return [b.id, { y: e.year, len: e.pages ? e.pages + ' pages' : b.len, url, cta: b.cta || (url ? 'Read more' : ''), ...catFields(e) }];
+          return [b.id, { y: e.year, len: e.pages ? e.pages + ' pages' : b.len, url, cta: b.cta || (url ? 'Read more' : ''), ...catFields(e), ck: 2 }];
         }));
         Object.assign(s, await loadState(env));
         for (const [id, u] of done) { const b = s.books.find(x => x.id === id); if (b) Object.assign(b, u); }

@@ -89,7 +89,7 @@ a{color:var(--ink);text-decoration:none}
   --bg:#E5DAC3;--deco:linear-gradient(transparent,transparent);color:var(--x,var(--ink));
   background:repeating-linear-gradient(97deg,rgba(90,64,34,.05) 0 1px,transparent 1px 5px),repeating-linear-gradient(3deg,rgba(90,64,34,.04) 0 1px,transparent 1px 7px),radial-gradient(130% 95% at 50% 42%,transparent 55%,rgba(70,46,22,.28)),var(--deco),linear-gradient(rgba(255,255,255,.08),rgba(0,0,0,.05)),var(--bg);box-shadow:inset 0 0 0 1px rgba(60,40,20,.25)}
 /* spine styles: colours come from genArt() as --bg (paper), --k (cover colour), --t (title), --x (text), --bt (text on bands) */
-.st-band.art-sp{--deco:linear-gradient(var(--k) 0 10.2em,transparent 0 calc(100% - 6.4em),var(--k) 0)}
+.st-band.art-sp{--deco:linear-gradient(var(--k) 0 var(--bh,10.2em),transparent 0 calc(100% - 6.4em),var(--k) 0)}
 .st-band.art-cv{--deco:linear-gradient(var(--k) 0 2.9em,transparent 0 calc(100% - 3.4em),var(--k) 0)}
 .st-band small,.st-band span,.st-band footer,.st-band .badge{color:var(--bt)}
 .st-frame{box-shadow:inset 0 0 0 .6em var(--k),inset 0 0 0 1px rgba(60,40,20,.25)}
@@ -100,6 +100,10 @@ a{color:var(--ink);text-decoration:none}
 .art .badge{border:1.5px solid currentColor;padding:.2em .4em .12em;font-family:var(--serif);font-weight:400;letter-spacing:.02em;line-height:1}
 .art-sp{font-size:calc(var(--ws)*.1);display:flex;flex-direction:column;align-items:center;padding:1.3em 0 1.5em}
 .art-sp svg{width:8em;height:8em;flex:none}
+.spc{display:block;width:8em;height:8em;flex:none;background:center 30%/cover no-repeat;box-shadow:0 0 0 1px rgba(20,16,10,.25)}  /* the real cover, cropped, at the top of the spine */
+.spr{display:block;width:3em;height:.35em;flex:none;margin-top:1.2em;background:var(--t)}
+.art-cv.noart h3{margin:auto 0}
+.art-cv.noart footer{border-top:1.5px solid currentColor;padding-top:.8em}
 .art-sp b{writing-mode:vertical-rl;font-family:var(--serif);font-weight:400;font-size:3.6em;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;line-height:1;margin:auto 0;color:var(--t,var(--ac,var(--cobalt)))}
 .art-sp span{font-family:var(--sans);font-weight:600;font-size:.95em;letter-spacing:.18em;margin-bottom:.7em}
 .art-sp .badge{font-size:1.9em}
@@ -424,16 +428,6 @@ const ART={lecture:{
 FILMS.push({id:'lecture',art:'lecture',by:'A book by Randy Pausch',t:'The Last Lecture',au:'Randy Pausch',y:2008,g:'Memoir',len:'206 pages',syn:'Facing a terminal diagnosis, a beloved professor shares stories of childhood dreams, family, and the lessons that give a life meaning.',
   cr:'Written by Randy Pausch with Jeffrey Zaslow, from his 2007 lecture at Carnegie Mellon, “Really Achieving Your Childhood Dreams.”',cta:'Watch the lecture',url:'https://youtu.be/ji5_MqicxSo?is=cqsN6IfDPdvuz3Zz'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const MOTIF={
-  sun:(a,b)=>`<circle cx="50" cy="44" r="30" fill="${a}"/><g fill="#E6DBC4"><rect x="14" y="52" width="72" height="2.4"/><rect x="14" y="58" width="72" height="2.4"/><rect x="14" y="64" width="72" height="2.4"/></g><rect y="74" width="100" height="26" fill="${b}"/>`,
-  waves:(a,b)=>`<circle cx="66" cy="30" r="14" fill="${b}"/>${[50,62,74,86].map((y,i)=>`<path d="M0 ${y}q12.5-9 25 0t25 0t25 0t25 0V100H0z" fill="${i%2?b:a}"/>`).join('')}`,
-  mountain:(a,b)=>`<circle cx="70" cy="28" r="11" fill="${b}"/><path d="M0 88L36 34l22 30 10-12 32 36z" fill="${a}"/><path d="M36 34l9 13-9-4-9 5z" fill="#E6DBC4"/><rect y="86" width="100" height="14" fill="${b}"/>`,
-  rings:(a,b)=>[40,31,22,13,5].map((r,i)=>`<circle cx="50" cy="50" r="${r}" fill="${i%2?b:a}"/>`).join(''),
-  stripes:(a,b)=>`<g transform="rotate(-24 50 50)">${[-30,0,30,60,90].map((x,i)=>`<rect x="${x}" y="-30" width="15" height="160" fill="${i%2?b:a}"/>`).join('')}</g>`,
-  moon:(a,b)=>`<circle cx="50" cy="46" r="30" fill="${a}"/><circle cx="62" cy="38" r="26" fill="#E6DBC4"/>${[[18,20],[80,70],[26,78],[84,22]].map(([x,y])=>`<path d="M${x} ${y-4}l1.4 2.6 2.6 1.4-2.6 1.4-1.4 2.6-1.4-2.6-2.6-1.4 2.6-1.4z" fill="${b}"/>`).join('')}`,
-  tree:(a,b)=>`<rect y="80" width="100" height="20" fill="${b}"/><rect x="46" y="48" width="8" height="34" fill="#141414"/><circle cx="50" cy="38" r="26" fill="${a}"/><circle cx="38" cy="30" r="6" fill="${b}"/>`,
-  grid:(a,b)=>[0,1,2].flatMap(r=>[0,1,2].map(c=>`<rect x="${12+c*27}" y="${12+r*27}" width="22" height="22" fill="${(r+c)%2?b:a}"/>`)).join('')
-};
 /* each added book gets its own look: cover colour, spine style, lettering. Books without design data get one from their id. */
 const CREAM='#E6DBC4', INK='#141414', STYLES=['solid','band','frame','dark','paper'], TYPES=['serif','sans','italic'];
 const PALS=[['#0F4C5C','#E36414'],['#2B2D42','#D90429'],['#386641','#F2C14E'],['#5F0F40','#FB8B24'],['#003049','#F77F00'],['#3D405B','#E07A5F'],['#264653','#E9C46A'],['#6A040F','#FFBA08'],['#1D3557','#A8DADC'],['#283618','#DDA15E']];
@@ -443,7 +437,7 @@ const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=
 const con=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 const readable=(bg,...c)=>c.find(x=>isHex(x)&&con(bg,x)>=3)||(con(bg,INK)>=con(bg,CREAM)?INK:CREAM); // text colour that can be read on bg
 const shows=(bg,c,alt)=>isHex(c)&&con(bg,c)>=1.4?c:alt;                                              // shape colour that stands out from bg
-const CC_KEY='lv-cc-v2';let CC={};try{CC=JSON.parse(localStorage.getItem(CC_KEY))||{};}catch{}
+const CC_KEY='lv-cc-v4';let CC={};try{CC=JSON.parse(localStorage.getItem(CC_KEY))||{};}catch{}
 function look(f){
   const cc=f.img&&CC[f.img], h=hsh(f.id||f.t);
   const old=!f.st&&(!f.pal||f.pal[0]==='#1F3FB0'&&f.pal[1]==='#C8432B');   // added before Gemini chose colours properly
@@ -461,12 +455,13 @@ function look(f){
   return {st,ty,a:m1,b:m2,vars:`--bg:${bg};--k:${k};--t:${t};--x:${x};--bt:${bt}`};
 }
 function genArt(f){
-  const L=look(f), cls=`st-${L.st} ty-${L.ty}`, svg=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${(MOTIF[f.motif]||MOTIF.sun)(L.a,L.b)}</svg>`;
+  const L=look(f), cls=`st-${L.st} ty-${L.ty}`, img=f.img?esc(f.img):'';
+  const top=img?`<i class="spc" style="background-image:url(&quot;${img}&quot;)"></i>`:'<i class="spr"></i>';   // real cover art only; no drawn shapes
   const main=f.t.split(/:\s| — | - /)[0], t=esc(main), surname=esc((f.au||'').split(/\s*(?:,|&| and )\s*/)[0].split(' ').pop().toUpperCase());
   const wide=L.ty==='sans'?1.12:L.ty==='italic'?.82:1;  // sans capitals run wider, italic lower-case narrower
   const spf=Math.min(3.6,58/wide/Math.max(1,main.length)).toFixed(2), longest=Math.max(...main.split(/\s+/).map(w=>w.length)), cvf=Math.min(3.6,main.length>18?3.6*18/main.length:3.6,15.5/(.66*wide*longest)).toFixed(2); // longest word must fit on one line
-  return {sp:`<div class="art art-sp ${cls}" data-b="${esc(f.id)}" style="${L.vars}">${svg}<b style="font-size:${spf}em">${t}</b><span>${surname}</span><i class="badge">BOOK</i></div>`,
-    cv:f.img?`<div class="art art-img" data-b="${esc(f.id)}" style="background-image:url(&quot;${esc(f.img)}&quot;)" role="img" aria-label="Cover of ${t}"></div>`:`<div class="art art-cv ${cls}" data-b="${esc(f.id)}" style="${L.vars}"><small>${esc(f.au)}</small><h3 style="font-size:${cvf}em">${t}</h3>${svg}<footer><span>${esc(f.g)}</span><i class="badge">BOOK</i></footer></div>`};
+  return {sp:`<div class="art art-sp ${cls}" data-b="${esc(f.id)}" style="${L.vars}${img?'':';--bh:3.4em'}">${top}<b style="font-size:${spf}em">${t}</b><span>${surname}</span><i class="badge">BOOK</i></div>`,
+    cv:f.img?`<div class="art art-img" data-b="${esc(f.id)}" style="background-image:url(&quot;${esc(f.img)}&quot;)" role="img" aria-label="Cover of ${t}"></div>`:`<div class="art art-cv noart ${cls}" data-b="${esc(f.id)}" style="${L.vars}"><small>${esc(f.au)}</small><h3 style="font-size:${cvf}em">${t}</h3><footer><span>${esc(f.g)}</span><i class="badge">BOOK</i></footer></div>`};
 }
 const BOOKS_KEY='lv-books-v1', PW_KEY='lv-pw';
 function addFilm(b){
@@ -486,16 +481,16 @@ function sampleCover(f){
   if(!f.img||f.img in CC)return;
   CC[f.img]=null;const im=new Image();im.crossOrigin='anonymous';
   im.onload=()=>{try{
-    const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=24;c.height=36;x.drawImage(im,0,0,24,36);
-    const d=x.getImageData(0,0,24,36).data,bins=new Map();
+    const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=60;c.height=90;x.drawImage(im,0,0,60,90);
+    const d=x.getImageData(0,0,60,90).data,bins=new Map();
     for(let i=0;i<d.length;i+=4){const key=(d[i]>>5)<<6|(d[i+1]>>5)<<3|d[i+2]>>5,e=bins.get(key)||{n:0,r:0,g:0,b:0};e.n++;e.r+=d[i];e.g+=d[i+1];e.b+=d[i+2];bins.set(key,e);}
     const cols=[...bins.values()].sort((p,q)=>q.n-p.n).map(e=>'#'+[e.r,e.g,e.b].map(v=>Math.round(v/e.n).toString(16).padStart(2,'0')).join(''));
-    const bg=cols[0],rest=cols.slice(1,10).filter(c=>con(bg,c)>=1.5);
-    if(im.naturalWidth>20)CC[f.img]={bg,ink:[...rest].sort((p,q)=>con(bg,q)-con(bg,p)).find(c=>con(bg,c)>=3)||'',pal:[rest[0]||'',rest.find(c=>c!==rest[0]&&con(rest[0],c)>=1.5)||'']};
+    const bg=cols[0],rest=cols.slice(1,24).filter(c=>con(bg,c)>=1.5);
+    if(im.naturalWidth>20)CC[f.img]={bg,ink:[...rest].sort((p,q)=>con(bg,q)-con(bg,p))[0]||'',pal:[rest[0]||'',rest.find(c=>c!==rest[0]&&con(rest[0],c)>=1.5)||'']};
     try{localStorage.setItem(CC_KEY,JSON.stringify(CC));}catch{}
     if(CC[f.img])redraw(FILMS.find(x=>x.id===f.id)||f);
   }catch{}};
-  im.src=f.img;
+  im.src=/^https:\/\/covers\.openlibrary\.org\//.test(f.img)?f.img:API+'/img?u='+encodeURIComponent(f.img);
 }
 try{for(const b of JSON.parse(localStorage.getItem(BOOKS_KEY))||[])addFilm(b);}catch{}
 const NOTES_KEY='lv-notes-v1', HIDDEN_KEY='lv-hidden-v1';
@@ -850,9 +845,12 @@ function applyServer(s){
 }
 let restyling=false;
 function pull(){if(API)api('GET','/state').then(s=>{applyServer(s);restyle(s);},()=>{});}
-function restyle(s){ // books added before spine styles existed get designed once, by whichever unlocked device opens the site first
-  if(restyling||!pw||!s?.books?.some(b=>!b.st))return;
-  restyling=true;api('POST','/restyle',{}).then(r=>applyServer(r.state),()=>{});
+async function restyle(s){ // done once, by whichever unlocked device opens the site first: design older books, then find covers they're missing
+  if(restyling||!pw||!s?.books)return;restyling=true;
+  try{
+    if(s.books.some(b=>!b.st))applyServer((await api('POST','/restyle',{})).state);
+    if(s.books.some(b=>!b.img&&b.ck!==2))applyServer((await api('POST','/enrich',{})).state);
+  }catch{}
 }
 function syncMove(id,to){
   if(!API)return;
