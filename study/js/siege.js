@@ -578,8 +578,9 @@
       kick();
     }
 
-    function enterOffice(done) {
+    function enterOffice(done, reverse = false) {
       if (rm || !visible || !ready || !scene) return false;
+      if (reverse && sizeDirty) applySize();
       const core = scene.drawables.find(d => d.id === town.core?.id);
       const sprite = core && atlas.sprite(core.pieceId);
       if (!sprite?.door || !Number.isFinite(cam.cx)) return false;
@@ -589,8 +590,12 @@
         fromX: cam.cx, fromY: cam.cy,
         x: centre.x + door.x + door.w / 2 - sprite.ax,
         y: centre.y + door.y + door.h / 2 - sprite.ay,
-        start: performance.now(), done, open: false
+        start: performance.now(), done, reverse, open: false
       };
+      if (reverse) {
+        stepOffice(officeShot.start);
+        render();
+      }
       kick();
       return true;
     }
@@ -603,7 +608,8 @@
         return;
       }
       const smooth = t => { const p = Math.max(0, Math.min(1, t)); return p * p * (3 - 2 * p); };
-      const t = (now - shot.start) / 850;
+      const progress = (now - shot.start) / 850;
+      const t = shot.reverse ? 1 - progress : progress;
       const approach = smooth(t / .72);
       const zoom = smooth((t - .24) / .76);
       cam.place(cam.scale, shot.fromX + (shot.x - shot.fromX) * approach, shot.fromY + (shot.y - shot.fromY) * approach, true);

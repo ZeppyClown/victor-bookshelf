@@ -10,12 +10,12 @@
 
   const api = Study.api || null;
   let latest = null, phase = 'idle', peek = false, view = null;
-  let siege = null, mayor = null, enteringOffice = false;
+  let siege = null, mayor = null, officeMotion = '';
 
   function push(s) {
     latest = s;
     const p = (s && s.session && s.session.phase) || 'idle';
-    if (p !== phase) { cancelEntrance(); phase = p; peek = false; }
+    if (p !== phase) { cancelOfficeMotion(); phase = p; peek = false; }
     if (siege) { try { siege.setState(s); } catch (e) { console.warn('siege.setState failed', e); } }
     if (mayor) { try { mayor.setState(s); } catch (e) { console.warn('mayor.setState failed', e); } }
     apply();
@@ -59,26 +59,33 @@
   toggle.setAttribute('aria-pressed', 'false');
   toggle.innerHTML = '<span class="view-toggle-text"></span>';
   section.appendChild(toggle);
-  function cancelEntrance() {
-    if (!enteringOffice) return;
-    enteringOffice = false;
+  function cancelOfficeMotion() {
+    if (!officeMotion) return;
+    officeMotion = '';
     siege.cancelOffice();
     frame.classList.remove('office-entering');
   }
-  function finishEntrance() {
-    cancelEntrance();
+  function finishOfficeMotion() {
+    cancelOfficeMotion();
     peek = !peek;
     apply();
   }
   toggle.addEventListener('click', event => {
-    if (enteringOffice) { cancelEntrance(); apply(); return; }
-    if (view === 'siege' && mayor && event.detail && siege?.enterOffice(finishEntrance)) {
-      enteringOffice = true;
-      frame.classList.add('office-entering');
-      apply();
-      return;
+    if (officeMotion) { cancelOfficeMotion(); apply(); return; }
+    if (event.detail && siege && mayor) {
+      if (view === 'mayor') {
+        officeMotion = 'exit';
+        frame.classList.add('office-entering');
+        apply();
+        if (siege.enterOffice(finishOfficeMotion, true)) return;
+      } else if (siege.enterOffice(finishOfficeMotion)) {
+        officeMotion = 'enter';
+        frame.classList.add('office-entering');
+        apply();
+        return;
+      }
     }
-    finishEntrance();
+    finishOfficeMotion();
   });
 
   const controls = document.createElement('div');
@@ -101,17 +108,17 @@
 
   function apply() {
     const base = phase === 'focus' ? 'siege' : 'mayor';
-    const v = peek ? (base === 'siege' ? 'mayor' : 'siege') : base;
-    toggle.querySelector('.view-toggle-text').textContent = enteringOffice ? 'Entering Mayor’s office…'
+    const v = officeMotion === 'exit' ? 'siege' : peek ? (base === 'siege' ? 'mayor' : 'siege') : base;
+    toggle.querySelector('.view-toggle-text').textContent = officeMotion ? (officeMotion === 'exit' ? 'Leaving Mayor’s office…' : 'Entering Mayor’s office…')
       : v === 'siege' ? 'Mayor’s office' : peek ? 'Back to the defence' : 'Peek at the defence';
     toggle.dataset.to = v === 'siege' ? 'mayor' : 'siege';
     toggle.setAttribute('aria-pressed', String(peek));
-    toggle.title = enteringOffice ? 'Cancel entrance' : v === 'siege' ? 'Enter the Mayor’s office' : 'Show the defence view';
+    toggle.title = officeMotion ? 'Cancel transition' : v === 'siege' ? 'Enter the Mayor’s office' : 'Show the defence view';
     desk.canvas.setAttribute('aria-label', phase === 'focus'
       ? `${town} under siege: drag or use arrow keys to move around.`
       : `${town} from above. Drag or use arrow keys to move around.`);
-    zoom.hidden = enteringOffice;
-    controls.hidden = enteringOffice || v !== 'siege' || !siege;
+    zoom.hidden = !!officeMotion;
+    controls.hidden = officeMotion || v !== 'siege' || !siege;
     findAttack.hidden = phase !== 'focus';
     if (v === view) return;
     view = v;
