@@ -223,7 +223,7 @@ Field rules:
 - `door` is required on every film building (it is the click target). `door.states` lists the sprite states the kit provides (e.g. closed/open); the renderer swaps them on hover.
 - `landmark: true` marks the 1–3 biggest buildings (clock tower cinema, station, sky dock). Landmarks get a name banner and appear in the directory first.
 - `films[].buildingId` and `buildings[].filmId` must agree (two-way link). Validation fails loudly in the console if they disagree.
-- Streets are polylines of tile coordinates; the renderer auto-tiles pavement corners/ends from the wang set (§7.4).
+- Streets are polylines of tile coordinates. The renderer auto-tiles pavement corners and ends from the Wang set (§7.4). An optional street `pieceId` supplies a specific tile sprite for that path, such as a station platform edge.
 
 ### 6.3 Atlas manifest schema (`assets/atlas/manifest.json`)
 

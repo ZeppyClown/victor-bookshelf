@@ -789,6 +789,20 @@
      28
     ]
    ]
+  },
+  {
+   "type": "pavement",
+   "path": [
+    [
+     14,
+     27
+    ],
+    [
+     21,
+     27
+    ]
+   ],
+   "pieceId": "ground_platform"
   }
  ],
  "props": [
@@ -1316,6 +1330,56 @@
    "pieceId": "prop_stall",
    "gridX": 28,
    "gridY": 12
+  },
+  {
+   "pieceId": "prop_signal_go",
+   "gridX": 12,
+   "gridY": 27
+  },
+  {
+   "pieceId": "prop_signal_stop",
+   "gridX": 31,
+   "gridY": 27
+  },
+  {
+   "pieceId": "prop_crates",
+   "gridX": 18,
+   "gridY": 27
+  },
+  {
+   "pieceId": "prop_barrels",
+   "gridX": 20,
+   "gridY": 27
+  },
+  {
+   "pieceId": "prop_postbox",
+   "gridX": 11,
+   "gridY": 5
+  },
+  {
+   "pieceId": "prop_postbox",
+   "gridX": 19,
+   "gridY": 17
+  },
+  {
+   "pieceId": "prop_flowerbed",
+   "gridX": 27,
+   "gridY": 12
+  },
+  {
+   "pieceId": "prop_flowerbed",
+   "gridX": 28,
+   "gridY": 13
+  },
+  {
+   "pieceId": "prop_bush",
+   "gridX": 29,
+   "gridY": 12
+  },
+  {
+   "pieceId": "prop_bush",
+   "gridX": 27,
+   "gridY": 14
   }
  ],
  "tramLine": {

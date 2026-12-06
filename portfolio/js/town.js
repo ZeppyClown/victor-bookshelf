@@ -87,6 +87,7 @@
     arr(data.streets).forEach(function (s, i) {
       var where = 'streets[' + i + ']';
       if (!s || (s.type !== 'pavement' && s.type !== 'rail')) { err(where + ' type must be "pavement" or "rail"'); return; }
+      if (s.pieceId) piece(s.pieceId, where);
       expandPath(s.path, function (m) { err(where + ': ' + m); }).forEach(function (t) {
         if (!inGrid(t[0], t[1])) err(where + ': tile ' + t + ' is outside the ' + gw + 'x' + gh + ' grid');
         tiles[s.type][key(t[0], t[1])] = 1; anyStreet[key(t[0], t[1])] = 1;
@@ -187,11 +188,16 @@
     arr(data.buildings).forEach(function (b) { if (b && b.id) scene.buildings.set(b.id, b); });
 
     // Streets: collect every tile per set, then resolve the N/E/S/W neighbour mask through manifest.autotile.
-    var sets = {};
+    var sets = {}, streetPieces = {};
     arr(data.streets).forEach(function (s) {
       if (!s || !s.type) return;
       var set = sets[s.type] || (sets[s.type] = new Map());
-      expandPath(s.path).forEach(function (t) { set.set(key(t[0], t[1]), t); });
+      var pieces = streetPieces[s.type] || (streetPieces[s.type] = new Map());
+      expandPath(s.path).forEach(function (t) {
+        var tileKey = key(t[0], t[1]);
+        set.set(tileKey, t);
+        if (s.pieceId) pieces.set(tileKey, s.pieceId);
+      });
     });
     var warned = {};
     Object.keys(sets).forEach(function (name) {
@@ -205,7 +211,7 @@
         var x = t[0], y = t[1];
         var mask = (set.has(key(x, y - 1)) ? BIT.N : 0) | (set.has(key(x + 1, y)) ? BIT.E : 0) |
                    (set.has(key(x, y + 1)) ? BIT.S : 0) | (set.has(key(x - 1, y)) ? BIT.W : 0);
-        scene.streets.push({ gridX: x, gridY: y, set: name, mask: mask, pieceId: table ? table[mask] || table[String(mask)] || null : null });
+        scene.streets.push({ gridX: x, gridY: y, set: name, mask: mask, pieceId: streetPieces[name].get(key(x, y)) || (table ? table[mask] || null : null) });
       });
     });
     scene.streets.sort(function (a, b) { return (a.gridX + a.gridY) - (b.gridX + b.gridY) || a.gridX - b.gridX; });

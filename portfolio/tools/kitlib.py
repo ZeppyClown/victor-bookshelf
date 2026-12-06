@@ -12,9 +12,12 @@ Copying rectangles in face space and shearing them back keeps every brick course
 """
 import json, os
 from collections import deque
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
 from PIL import Image, ImageChops, ImageDraw
 
-KIT_DEFAULT = os.environ.get('LV_KIT', '/tmp/lv-kit/SteampunkCityKit_FREE')
+KIT_DEFAULT = os.environ.get('LV_KIT', str(Path(__file__).resolve().parents[2] / 'SteampunkCityKit_FREE_v1.1.zip'))
 
 # Palette sampled from the kit buildings (the free kit uses ~37 colours on buildings).
 OUT = (24, 17, 33, 255)          # outline
@@ -35,15 +38,32 @@ def rgba(c, a=255):
 
 class Kit:
     def __init__(self, root=KIT_DEFAULT):
-        self.root = root
-        self.base = os.path.join(root, 'SteampunkCityKit')
-        self.cat = json.load(open(os.path.join(self.base, 'steampunk_city_kit.json')))
+        self.root = Path(root)
+        self.archive_prefix = None
+        if self.root.is_file():
+            suffix = 'SteampunkCityKit/steampunk_city_kit.json'
+            with ZipFile(self.root) as archive:
+                catalogs = [name for name in archive.namelist() if name.endswith(suffix)]
+            if len(catalogs) != 1:
+                raise ValueError(f'Expected one Steampunk City Kit catalogue in {self.root}')
+            self.archive_prefix = catalogs[0][:-len(suffix)]
+        self.cat = json.loads(self.read('SteampunkCityKit/steampunk_city_kit.json'))
         self._sheets = {}
-        self.news = json.load(open(os.path.join(root, 'SteampunkAutomatons/Newsboy/sheets/newsboy.json')))
+        self.news = json.loads(self.read('SteampunkAutomatons/Newsboy/sheets/newsboy.json'))
+
+    def read(self, relative):
+        if self.archive_prefix is None:
+            return (self.root / relative).read_bytes()
+        with ZipFile(self.root) as archive:
+            return archive.read(self.archive_prefix + relative)
+
+    def image(self, relative):
+        with Image.open(BytesIO(self.read(relative))) as image:
+            return image.convert('RGBA')
 
     def sheet(self, name):
         if name not in self._sheets:
-            self._sheets[name] = Image.open(os.path.join(self.base, 'tiles', name)).convert('RGBA')
+            self._sheets[name] = self.image('SteampunkCityKit/tiles/' + name)
         return self._sheets[name]
 
     def frames(self, piece):
@@ -64,8 +84,8 @@ class Kit:
 
     def newsboy(self, anim='walk', shadow=True):
         a = self.news['animations'][anim]
-        sheet = Image.open(os.path.join(self.root, 'SteampunkAutomatons/Newsboy/sheets',
-                                        a['sheet'].replace('.png', '_shadow.png') if shadow else a['sheet'])).convert('RGBA')
+        name = a['sheet'].replace('.png', '_shadow.png') if shadow else a['sheet']
+        sheet = self.image('SteampunkAutomatons/Newsboy/sheets/' + name)
         cw, ch = self.news['cell']
         res = {}
         for r, d in enumerate(a['rows']):

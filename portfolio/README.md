@@ -24,4 +24,4 @@ Open `tests/E-town.html` to validate the scene. Check the door in the town after
 
 ## Update the sprite kit
 
-With Pillow installed, run `python3 -B tools/pack-atlas.py --kit /path/to/SteampunkCityKit_FREE`. Keep the piece IDs in the town data stable. Check the new sprites in `tests/A-atlas.html` and verify door placement again. See [asset credits and licence](CREDITS.md).
+With Pillow installed, run `python3 -B tools/pack-atlas.py` to read `SteampunkCityKit_FREE_v1.1.zip` from the repository root. Use `--kit` to pass another ZIP or an extracted kit folder. Keep the piece IDs in the town data stable. Check the new sprites in `tests/A-atlas.html` and verify door placement again. See [asset credits and licence](CREDITS.md).
