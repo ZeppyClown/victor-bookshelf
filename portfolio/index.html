@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vasari Town — Leon Vasari</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Vasari Town: an isometric steampunk town where every building is one of Leon Vasari's films. Drag to explore, click a door to open a film.">
+<meta name="theme-color" content="#171512">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // Before first paint: mark JS as on (hides the static list) and skip the intro if it was seen this session.
+  document.documentElement.className = 'js';
+  try { if (sessionStorage.getItem('lv-town-intro')) document.documentElement.className += ' intro-seen'; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#directory-search">Skip to the film directory</a>
+
+<!-- ===== The town (JavaScript) ===== -->
+<div class="town-ui">
+  <canvas id="town" tabindex="0" role="application" aria-roledescription="map"
+          aria-label="Town map. Arrow keys pan, plus and minus zoom, 0 resets the view. Every building is also listed in the directory."></canvas>
+  <canvas id="overlay" aria-hidden="true"></canvas>
+
+  <header class="plate brand">
+    <h1 class="brand-name" data-town-name>Vasari Town</h1>
+    <p class="brand-sub">The films of Leon Vasari</p>
+    <a class="brand-link" href="https://zeppyclown.github.io/leon-vasari-shelf/">Back to the shelf</a>
+  </header>
+
+  <div id="banner" class="banner" hidden>
+    <span class="banner-name"></span>
+    <span class="banner-sub"></span>
+  </div>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden>
+    <span class="tt-kind"></span>
+    <strong class="tt-title"></strong>
+    <span class="tt-year"></span>
+    <span class="tt-place"></span>
+  </div>
+
+  <nav class="controls" aria-label="Map controls">
+    <div class="ctl-group">
+      <button type="button" data-action="zoom-in" aria-label="Zoom in"><span aria-hidden="true">+</span></button>
+      <button type="button" data-action="zoom-out" aria-label="Zoom out"><span aria-hidden="true">&minus;</span></button>
+      <button type="button" data-action="reset" aria-label="Reset view to the whole town"><span aria-hidden="true">&#8962;</span></button>
+    </div>
+    <div class="ctl-group ctl-pad">
+      <button type="button" data-action="pan-n" class="pad-n" aria-label="Pan north"><span aria-hidden="true">&#9652;</span></button>
+      <button type="button" data-action="pan-w" class="pad-w" aria-label="Pan west"><span aria-hidden="true">&#9666;</span></button>
+      <button type="button" data-action="pan-e" class="pad-e" aria-label="Pan east"><span aria-hidden="true">&#9656;</span></button>
+      <button type="button" data-action="pan-s" class="pad-s" aria-label="Pan south"><span aria-hidden="true">&#9662;</span></button>
+    </div>
+    <div class="ctl-group">
+      <button type="button" data-action="dusk" aria-pressed="false" aria-label="Dusk"><span aria-hidden="true">&#9790;</span></button>
+      <button type="button" data-action="minimap" aria-pressed="true" aria-controls="minimap" aria-label="Minimap"><span aria-hidden="true">&#9638;</span></button>
+      <button type="button" data-action="directory" aria-expanded="false" aria-controls="directory" aria-label="Directory"><span aria-hidden="true">&#9776;</span></button>
+    </div>
+  </nav>
+
+  <aside id="directory" class="plate directory" aria-labelledby="directory-title" hidden>
+    <div class="dir-head">
+      <h2 id="directory-title">Directory</h2>
+      <button type="button" class="dir-close" aria-label="Close directory"><span aria-hidden="true">&times;</span></button>
+    </div>
+    <label class="dir-label" for="directory-search">Find a film or building</label>
+    <input id="directory-search" class="dir-search" type="search" autocomplete="off" spellcheck="false"
+           placeholder="Search  ( / )" aria-describedby="directory-count">
+    <p id="directory-count" class="dir-count" aria-live="polite"></p>
+    <ul id="directory-list" class="dir-list"></ul>
+  </aside>
+
+  <div id="minimap" class="plate minimap" aria-label="Minimap"></div>
+
+  <p id="loading" class="loading" role="status">Raising the town&hellip;</p>
+  <p id="announce" class="sr-only" aria-live="polite"></p>
+
+  <div id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-text">
+    <div class="plate intro-card">
+      <p class="intro-kicker">Leon Vasari presents</p>
+      <h2 id="intro-title" class="intro-title" data-town-name>Vasari Town</h2>
+      <p id="intro-text" class="intro-text">Drag to explore. Click a door to open a film.</p>
+      <button type="button" class="intro-enter">Enter the town</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Plain list (JavaScript off). Regenerated from data/town.json between the markers. ===== -->
+<noscript><p class="noscript-note">This town needs JavaScript to draw. Every film is listed below.</p></noscript>
+<main class="static-list">
+  <h1>Vasari Town — the films of Leon Vasari</h1>
+  <p><a href="https://zeppyclown.github.io/leon-vasari-shelf/">Back to the shelf</a></p>
+  <!-- FILMS:START -->
+  <ul class="film-list">
+    <li id="film-river"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">River of Salt</a> (1964) <span class="kind">Film · River of Salt Central Station</span></li>
+    <li id="film-lecture"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Last Lecture</a> (2008) <span class="kind">Book · The Last Lecture Sky Dock</span></li>
+    <li id="film-valley"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Silent Valley</a> (1958) <span class="kind">Film · The Silent Valley Picture House</span></li>
+    <li id="film-war"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">A Quiet War</a> (1985) <span class="kind">Film · A Quiet War Terrace</span></li>
+    <li id="film-algorithms"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">Algorithms to Live By: The Computer Science of Human Decisions</a> (2016) <span class="kind">Book · Algorithms Computing Laboratory</span></li>
+    <li id="film-storm"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">Light in the Storm</a> (1978) <span class="kind">Film · Light in the Storm Lodgings</span></li>
+    <li id="film-frankl"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">Man&#x27;s Search for Meaning</a> (1946) <span class="kind">Book · Search for Meaning Reading Room</span></li>
+    <li id="film-noexperience"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">No Experience Necessary: Why Betting on Yourself in Your Twenties Is the Best Decision You&#x27;ll Ever Make</a> (2026) <span class="kind">Book · No Experience Necessary Toy Works</span></li>
+    <li id="film-noon"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">Noon in Ashes</a> (1971) <span class="kind">Film · Noon in Ashes Bank</span></li>
+    <li id="film-door"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">Red Door</a> (1989) <span class="kind">Film · Red Door Bakery</span></li>
+    <li id="film-bluehour"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Blue Hour</a> (1962) <span class="kind">Film · The Blue Hour Tavern</span></li>
+    <li id="film-courage"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Courage to Be Disliked</a> (2018) <span class="kind">Book · Courage to Be Disliked Letter Office</span></li>
+    <li id="film-birds"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Fallen Birds</a> (1975) <span class="kind">Film · The Fallen Birds Market Hall</span></li>
+    <li id="film-green"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Green Road</a> (1969) <span class="kind">Film · The Green Road Post Office</span></li>
+    <li id="film-summer"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Last Summer</a> (1966) <span class="kind">Film · The Last Summer Works</span></li>
+    <li id="film-tide"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Long Tide</a> (1981) <span class="kind">Film · The Long Tide Inn</span></li>
+    <li id="film-fastlane"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Millionaire Fastlane</a> (2011) <span class="kind">Book · Fastlane Bank &amp; Trust</span></li>
+    <li id="film-observer"><a href="https://zeppyclown.github.io/leon-vasari-shelf/" rel="noopener">The Observer</a> (1973) <span class="kind">Film · The Observer Laboratory</span></li>
+  </ul>
+  <!-- FILMS:END -->
+</main>
+
+<script src="data/town.js"></script>
+<script src="assets/atlas/manifest.js"></script>
+<script src="js/iso.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/town.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/minimap.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

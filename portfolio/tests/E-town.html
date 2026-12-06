@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E — town.js loader/validator tests</title>
+<style>body{font:14px/1.4 system-ui;background:#171512;color:#f2e6c9;padding:16px} .ok{color:#7c7} .bad{color:#f77} pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>town.js — validator and scene builder</h1>
+<ul id="out"></ul>
+<pre id="log"></pre>
+<script src="../data/town.js"></script>
+<script src="../assets/atlas/manifest.js"></script>
+<script src="../js/town.js"></script>
+<script>
+(function () {
+  var out = document.getElementById('out'), pass = 0, fail = 0;
+  function check(name, ok, info) {
+    var li = document.createElement('li');
+    li.className = ok ? 'ok' : 'bad';
+    li.textContent = (ok ? 'PASS ' : 'FAIL ') + name + (info ? ' — ' + info : '');
+    out.appendChild(li);
+    ok ? pass++ : fail++;
+  }
+  // The validator console.errors on purpose here; keep the console clean for the real-data run only.
+  var realError = console.error, captured = [];
+  console.error = function (m) { captured.push(m); };
+
+  // Fake manifest + deliberately broken town.
+  var manifest = { sprites: { bld_a: { footprintW: 2, footprintH: 2, anchorY: 100 }, prop_lamp: { anchorY: 40 }, pave_0: {} },
+    autotile: { pavement: {} } };
+  for (var m = 0; m < 16; m++) manifest.autotile.pavement[m] = 'pave_' + m;
+  var bad = {
+    meta: { gridW: 10, gridH: 10 },
+    films: [
+      { id: 'film-a', title: 'A', year: 2000, url: 'https://x/a', buildingId: 'bld-a' },
+      { id: 'film-b', title: 'B', url: null, buildingId: 'bld-b' },            // no url, no todo; building points elsewhere
+      { id: 'bld-a', title: 'Dup', url: 'https://x', buildingId: 'bld-zzz' }   // duplicate id + missing building
+    ],
+    buildings: [
+      { id: 'bld-a', pieceId: 'bld_a', gridX: 1, gridY: 1, door: { gridX: 1, gridY: 3 }, filmId: 'film-a' },
+      { id: 'bld-b', pieceId: 'bld_missing', gridX: 2, gridY: 2, filmId: 'film-a' },   // overlaps a, no door, wrong link
+      { id: 'bld-c', pieceId: 'bld_a', gridX: 6, gridY: 6, door: { gridX: 6, gridY: 6 } } // door inside its own footprint
+    ],
+    streets: [ { type: 'pavement', path: [[0, 3], [4, 3], [5, 5]] }, { type: 'rail', path: [[0, 9], [9, 9]] } ],
+    props: [ { pieceId: 'prop_lamp', gridX: 1, gridY: 1 } ]
+  };
+  var errs = Town.town.validate(bad, manifest);
+  function has(re) { return errs.some(function (e) { return re.test(e); }); }
+  check('duplicate ids', has(/duplicate id "bld-a"/));
+  check('missing pieceId', has(/"bld_missing" is not in the atlas manifest/));
+  check('broken two-way link', has(/film "film-b" -> building "bld-b" but that building points to "film-a"/));
+  check('missing building', has(/building "bld-zzz" does not exist/));
+  check('url without todo', has(/film "film-b" has no url and no todo/));
+  check('overlapping footprints', has(/building "bld-b" overlaps building "bld-a"/));
+  check('prop overlapping a building', has(/props\[0\].*overlaps building "bld-a"/));
+  check('film building without door', has(/"bld-b" is a film building with no door/));
+  check('door inside a footprint', has(/"bld-c" door at 6,6 is inside building "bld-c"/));
+  check('door not on pavement', has(/"bld-c" door at 6,6 is not on a pavement/));
+  check('diagonal street step reported', has(/diagonal step/));
+  check('valid door accepted', !errs.some(function (e) { return /"bld-a" door/.test(e); }));
+  check('every problem console.error\'d', captured.length === errs.length, captured.length + ' / ' + errs.length);
+
+  var scene = Town.town.buildScene(bad, manifest, errs);
+  var a = scene.drawables.find(function (d) { return d.id === 'bld-a'; });
+  check('depth = far corner (CONTRACTS §2)', a.depth === (1 + 2 - 1) + (1 + 2 - 1), 'depth ' + a.depth);
+  check('drawables sorted by depth', scene.drawables.every(function (d, i, l) { return !i || l[i - 1].depth <= d.depth; }));
+  var t = function (x, y) { return scene.streets.find(function (s) { return s.set === 'pavement' && s.gridX === x && s.gridY === y; }); };
+  check('path expanded to every tile', scene.streets.filter(function (s) { return s.set === 'pavement'; }).length === 8);
+  check('autotile mask: straight E-W', t(2, 3).mask === (2 | 8) && t(2, 3).pieceId === 'pave_10');
+  check('autotile mask: end piece', t(0, 3).mask === 2);
+  check('autotile mask: corner', t(5, 3).mask === (8 | 4), 'mask ' + t(5, 3).mask);
+  check('missing autotile table reported', scene.errors.some(function (e) { return /no "rail" table/.test(e); }));
+  check('door/label/filmId carried', a.filmId === 'film-a' && a.door && a.door.gridY === 3 && a.buildingId === 'bld-a');
+
+  // Garbage in never throws.
+  var threw = false;
+  try { Town.town.validate(null, null); Town.town.validate({ films: 5, buildings: 'x' }, null); Town.town.buildScene(undefined, null); }
+  catch (e) { threw = e; }
+  check('garbage data never throws', !threw, threw && threw.message);
+
+  console.error = realError;
+  // Real data against the real manifest, through the public load().
+  Town.town.load({ manifest: window.ATLAS_MANIFEST }).then(function (s) {
+    check('real town.json: zero validation errors', s.errors.length === 0, s.errors.join(' | '));
+    check('real town.json: every film has a building drawable', s.data.films.every(function (f) {
+      return s.drawables.some(function (d) { return d.filmId === f.id; });
+    }), s.films.size + ' films');
+    check('real streets all resolved to sprites', s.streets.every(function (x) { return x.pieceId && window.ATLAS_MANIFEST.sprites[x.pieceId]; }),
+      s.streets.length + ' street tiles');
+    document.title = (fail ? 'FAIL ' : 'PASS ') + pass + '/' + (pass + fail);
+    document.getElementById('log').textContent = pass + ' passed, ' + fail + ' failed';
+  });
+})();
+</script>
+</body>
+</html>

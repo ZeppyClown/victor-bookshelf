@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A — atlas inventory and mock street</title>
+<style>
+  body { background: #23211f; color: #f2e6c9; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 16px; }
+  h1, h2 { font-weight: normal; color: #b08d57; }
+  #report { white-space: pre-wrap; background: #171512; padding: 8px; border: 1px solid #b08d57; }
+  #report.fail { border-color: #c33; color: #f99; }
+  #inventory { display: flex; flex-wrap: wrap; gap: 6px; }
+  figure { margin: 0; background: #3a332c; padding: 4px; }
+  figure canvas { display: block; image-rendering: pixelated; }
+  figcaption { max-width: 260px; overflow-wrap: anywhere; color: #d9c9a3; }
+  figcaption b { color: #f2e6c9; }
+  .orig { outline: 1px solid #2f6f6a; }
+  #street { image-rendering: pixelated; display: block; background: #2a2622; }
+  .legend span { margin-right: 14px; }
+</style>
+</head>
+<body>
+<h1>Atlas inventory (Agent A)</h1>
+<div id="report">checking…</div>
+<h2>Mock street</h2>
+<p class="legend">kit buildings + originals on kit pavements, rails, lamps, trees; airship at 150 px with its kit shadow; Newsboy walking. <a href="?anchors=1#street">show anchors</a></p>
+<canvas id="street" width="1152" height="900"></canvas>
+<h2>Every sprite on its footprint</h2>
+<p class="legend"><span style="color:#f33">● anchor</span><span style="color:#3cf">□ door</span><span style="color:#f3f">● chimney</span><span style="color:#ff3">● light</span><span>green outline = original sprite</span></p>
+<div id="inventory"></div>
+<script src="../assets/atlas/manifest.js"></script>
+<script>
+(function () {
+  'use strict';
+  const M = window.ATLAS_MANIFEST;
+  const S = M.sprites;
+  const TW = M.tileW, TH = M.tileH;
+  const params = new URLSearchParams(location.search);
+  const showAnchors = params.has('anchors');
+  const problems = [];
+  const fail = msg => { problems.push(msg); console.error('[A-atlas] ' + msg); };
+
+  // ---------------------------------------------------------------- manifest checks
+  function check(img) {
+    const required = ['x', 'y', 'w', 'h', 'anchorX', 'anchorY', 'frames', 'frameMs', 'tags', 'source'];
+    for (const [id, s] of Object.entries(S)) {
+      for (const k of required) if (s[k] === undefined) fail(id + ' lacks ' + k);
+      if (!/^(bld|prop|pave|rail|ground|veh|auto|fx)_/.test(id)) fail(id + ' has an unknown prefix');
+      if (s.x < 0 || s.y < 0 || s.x + s.w * s.frames > img.width || s.y + s.h > img.height) fail(id + ' is outside the atlas');
+      if (s.anchorX < 0 || s.anchorX > s.w || s.anchorY < 0 || s.anchorY > s.h) fail(id + ' anchor outside the sprite');
+      if (s.frames > 1 && !(s.frameMs > 0)) fail(id + ' animated without frameMs');
+      if (s.source !== 'kit' && s.source !== 'original') fail(id + ' bad source');
+      if (id.startsWith('bld_')) {
+        if (!s.door) fail(id + ' has no door');
+        if (s.footprintW !== 2 || s.footprintH !== 2) fail(id + ' footprint is not 2x2');
+        if (!Array.isArray(s.chimneys)) fail(id + ' has no chimneys array');
+      }
+      if (s.door && (s.door.x < 0 || s.door.y < 0 || s.door.x + s.door.w > s.w || s.door.y + s.door.h > s.h)) fail(id + ' door outside the sprite');
+      if (s.states) for (const [st, to] of Object.entries(s.states)) {
+        const t = S[to];
+        if (!t) fail(id + ' state ' + st + ' -> missing ' + to);
+        else if (t.w !== s.w || t.h !== s.h || t.anchorX !== s.anchorX || t.anchorY !== s.anchorY) fail(id + ' state ' + st + ' differs in size/anchor');
+      }
+    }
+    for (const set of ['pavement', 'rail']) {
+      const tab = M.autotile && M.autotile[set];
+      if (!tab) { fail('autotile.' + set + ' missing'); continue; }
+      for (let m = 0; m < 16; m++) if (!S[tab[m]]) fail('autotile.' + set + '[' + m + '] -> ' + tab[m] + ' missing');
+    }
+    // ids other agents rely on (stub manifest + data/town.json + fx.js)
+    const must = ['bld_clocktower', 'bld_station', 'bld_skydock', 'bld_factory', 'bld_market', 'bld_bank', 'bld_laboratory',
+      'bld_pub', 'bld_postoffice', 'bld_bakery', 'bld_tenement', 'prop_lamp', 'prop_tree', 'prop_bench', 'prop_stall',
+      'prop_signpost', 'prop_hedge', 'ground_cobble', 'veh_tram_ne', 'veh_tram_sw', 'veh_airship', 'fx_smoke', 'fx_glow', 'fx_beam']
+      .concat(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map(d => 'auto_newsboy_' + d));
+    for (const id of must) if (!S[id]) fail('required id missing: ' + id);
+  }
+
+  // ---------------------------------------------------------------- drawing helpers
+  function diamond(ctx, x, y, w, h, stroke, fill) {      // tile-sized diamond with its top vertex at (x, y)
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x + w * TW / 2, y + w * TH / 2);
+    ctx.lineTo(x + (w - h) * TW / 2, y + (w + h) * TH / 2); ctx.lineTo(x - h * TW / 2, y + h * TH / 2); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  function blit(ctx, img, s, gx, gy, frame) {           // draw sprite with its anchor on screen point (gx, gy)
+    const f = (frame || 0) % s.frames;
+    ctx.drawImage(img, s.x + f * s.w, s.y, s.w, s.h, Math.round(gx - s.anchorX), Math.round(gy - s.anchorY), s.w, s.h);
+  }
+  function dot(ctx, x, y, c) { ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = c; ctx.fillRect(x - 1, y - 1, 3, 3); }
+
+  // ---------------------------------------------------------------- inventory
+  function inventory(img) {
+    const box = document.getElementById('inventory');
+    for (const [id, s] of Object.entries(S)) {
+      const fw = s.footprintW || 1, fh = s.footprintH || 1;
+      const flying = id.startsWith('veh_airship') && id !== 'veh_airship_shadow';
+      const W = Math.max(s.w + 24, (fw + fh) * TW / 2 + 24);
+      const below = Math.max(s.h - s.anchorY, (fw + fh) * TH / 4) + 12;
+      const H = s.anchorY + below + 12;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      const ax = Math.round(Math.max(s.anchorX + 12, W / 2)), ay = s.anchorY + 12;
+      // footprint diamond centred on the ground point + the surrounding 64x32 tile grid
+      const topX = ax - (fw - fh) * TW / 4, topY = ay - (fw + fh) * TH / 4;
+      for (let i = -1; i <= fw; i++) for (let j = -1; j <= fh; j++)
+        diamond(ctx, topX + (i - j) * TW / 2, topY + (i + j) * TH / 2, 1, 1, 'rgba(242,230,201,0.12)');
+      diamond(ctx, topX, topY, fw, fh, 'rgba(242,230,201,0.6)', 'rgba(176,141,87,0.18)');
+      blit(ctx, img, s, ax, ay, 0);
+      if (s.door) { ctx.strokeStyle = '#3cf'; ctx.strokeRect(ax - s.anchorX + s.door.x + 0.5, ay - s.anchorY + s.door.y + 0.5, s.door.w - 1, s.door.h - 1); }
+      for (const p of s.chimneys || []) dot(ctx, ax - s.anchorX + p.x, ay - s.anchorY + p.y, '#f3f');
+      for (const p of s.lights || []) dot(ctx, ax - s.anchorX + p.x, ay - s.anchorY + p.y, '#ff3');
+      dot(ctx, ax, ay, '#f33');
+      const fig = document.createElement('figure'); if (s.source === 'original') fig.className = 'orig';
+      const cap = document.createElement('figcaption');
+      cap.innerHTML = '<b>' + id + '</b><br>' + s.w + '×' + s.h + ' a(' + s.anchorX + ',' + s.anchorY + ')' +
+        (s.frames > 1 ? ' ' + s.frames + 'f/' + s.frameMs + 'ms' : '') + '<br>' + s.source + (s.kitPiece ? ': ' + s.kitPiece : '');
+      fig.append(c, cap); box.append(fig);
+      if (flying) cap.innerHTML += '<br>(drawn at ground; the town lifts it)';
+    }
+  }
+
+  // ---------------------------------------------------------------- mock street
+  function street(img) {
+    const c = document.getElementById('street'), ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const GW = 18, GH = 14, OX = 14 * 32 + 40, OY = 300;
+    const P = (gx, gy) => ({ x: OX + (gx - gy) * TW / 2, y: OY + (gx + gy) * TH / 2 });
+    const tiles = { pavement: new Set(), rail: new Set() };
+    const run = (set, a, b) => { for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) for (let y = Math.min(a[1], b[1]); y <= Math.max(a[1], b[1]); y++) tiles[set].add(x + ',' + y); };
+    run('pavement', [0, 3], [GW - 1, 3]); run('pavement', [0, 8], [GW - 1, 8]); run('pavement', [7, 0], [7, 12]);
+    run('pavement', [16, 9], [16, 10]); run('pavement', [12, 9], [13, 9]);
+    run('rail', [0, 12], [GW - 1, 12]); run('rail', [3, 12], [3, 13]);
+    const mask = (set, x, y) => (tiles[set].has(x + ',' + (y - 1)) ? 1 : 0) | (tiles[set].has((x + 1) + ',' + y) ? 2 : 0) |
+      (tiles[set].has(x + ',' + (y + 1)) ? 4 : 0) | (tiles[set].has((x - 1) + ',' + y) ? 8 : 0);
+    // ground, then streets (ground layer is flat: draw in grid order)
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const p = P(x + 0.5, y + 0.5);
+      let id = 'ground_cobble';
+      if (tiles.pavement.has(x + ',' + y)) id = M.autotile.pavement[mask('pavement', x, y)];
+      else if (tiles.rail.has(x + ',' + y)) id = M.autotile.rail[mask('rail', x, y)];
+      blit(ctx, img, S[id], p.x, p.y);
+    }
+    const things = [];
+    const bld = (id, x, y) => things.push({ id, x, y, fw: 2, fh: 2 });
+    const prop = (id, x, y) => things.push({ id, x, y, fw: 1, fh: 1 });
+    ['bld_clocktower', 'bld_bakery', 'bld_pub'].forEach((id, i) => bld(id, i * 2, 1));
+    ['bld_station', 'bld_bank', 'bld_tenement', 'bld_skydock', 'bld_coachhouse'].forEach((id, i) => bld(id, 8 + i * 2, 1));
+    ['bld_factory', 'bld_laboratory', 'bld_market'].forEach((id, i) => bld(id, i * 2, 6));
+    ['bld_postoffice', 'bld_pub__open', 'bld_coachhouse__open', 'bld_station__open', 'bld_clocktower__open'].forEach((id, i) => bld(id, 8 + i * 2, 6));
+    [[0, 4], [3, 4], [6, 4], [9, 4], [12, 4], [15, 4], [1, 9], [5, 9], [9, 9], [14, 9]].forEach(([x, y]) => prop('prop_lamp', x, y));
+    [[1, 4], [4, 4], [10, 4], [13, 4], [2, 9], [10, 9], [15, 9]].forEach(([x, y]) => prop('prop_tree', x, y));
+    [[2, 10, 'prop_hedge'], [3, 10, 'prop_hedge'], [4, 10, 'prop_hedge'], [6, 10, 'prop_bench'], [8, 4, 'prop_signpost'],
+     [11, 9, 'prop_stall'], [8, 9, 'prop_postbox'], [5, 4, 'prop_bush'], [11, 4, 'prop_flowerbed'], [17, 4, 'prop_crates'],
+     [17, 9, 'prop_barrels'], [0, 10, 'prop_signal_stop'], [17, 13, 'prop_windsock'], [6, 11, 'prop_gwall_0101'],
+     [7, 11, 'prop_gwall_0101']].forEach(([x, y, id]) => prop(id, x, y));
+    things.push({ id: 'auto_newsboy_se', x: 3, y: 8, fw: 1, fh: 1, moving: true, frame: 2 });
+    things.push({ id: 'auto_newsboy_sw', x: 7, y: 10, fw: 1, fh: 1, moving: true, frame: 5 });
+    things.push({ id: 'veh_tram_ne', x: 12, y: 12, fw: 1, fh: 1, moving: true });
+    things.push({ id: 'veh_carriage_se', x: 2, y: 5, fw: 1, fh: 1, moving: true, frame: 1 });
+    for (const t of things) t.depth = t.moving ? Math.floor(t.x + 0.5) + Math.floor(t.y + 0.5) : (t.x + t.fw - 1) + (t.y + t.fh - 1);
+    things.sort((a, b) => a.depth - b.depth || (a.fw * a.fh) - (b.fw * b.fh));
+    // airship shadow on the ground before the sorted pass (the renderer does the same)
+    const ship = { gx: 11, gy: 10.5, alt: 150 };
+    const sp = P(ship.gx, ship.gy);
+    ctx.globalAlpha = 0.9; blit(ctx, img, S.veh_airship_shadow, sp.x, sp.y); ctx.globalAlpha = 1;
+    for (const t of things) {
+      const s = S[t.id]; if (!s) { fail('street: missing ' + t.id); continue; }
+      const p = P(t.x + t.fw / 2, t.y + t.fh / 2);
+      blit(ctx, img, s, p.x, p.y, t.frame || 0);
+      if (showAnchors) { dot(ctx, p.x, p.y, '#f33'); for (const q of s.chimneys || []) dot(ctx, p.x - s.anchorX + q.x, p.y - s.anchorY + q.y, '#f3f'); }
+    }
+    blit(ctx, img, S.veh_airship, sp.x, sp.y - ship.alt, 1);
+    if (showAnchors) { dot(ctx, sp.x, sp.y, '#f33'); dot(ctx, sp.x, sp.y - ship.alt, '#f33'); }
+  }
+
+  const img = new Image();
+  img.onload = () => {
+    check(img);
+    street(img);
+    inventory(img);
+    const r = document.getElementById('report');
+    const n = Object.keys(S).length, orig = Object.values(S).filter(s => s.source === 'original').length;
+    r.textContent = (problems.length ? 'FAIL\n' + problems.join('\n') : 'OK') + '\n' + n + ' sprites (' + (n - orig) + ' kit, ' + orig +
+      ' original), atlas ' + img.width + '×' + img.height + ', ' + M.atlas;
+    if (problems.length) r.className = 'fail';
+    document.body.dataset.done = problems.length ? 'fail' : 'ok';
+  };
+  img.onerror = () => { fail('atlas image failed to load'); document.body.dataset.done = 'fail'; };
+  img.src = '../assets/atlas/' + M.atlas;
+})();
+</script>
+</body>
+</html>

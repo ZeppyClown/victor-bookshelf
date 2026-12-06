@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Agent B: unit tests for Town.iso (projection + camera). Results in #out and window.__isoResults. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>B — iso unit tests</title>
+<style>body { background: #171512; color: #f2e6c9; font: 13px monospace; } .f { color: #ff7a6a; }</style>
+</head>
+<body>
+<pre id="out"></pre>
+<script src="../js/iso.js"></script>
+<script>
+  const R = [], near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+  const t = (name, ok) => R.push({ name, ok: !!ok });
+  const { gridToWorld, worldToGrid, Camera, boardBounds } = Town.iso;
+
+  // Projection (Appendix A): 2x2 at (18,16) -> ground point (19,17) -> world (64, 576).
+  let w = gridToWorld(19, 17); t('appendix A ground point', w.x === 64 && w.y === 576);
+  w = gridToWorld(3, 5); t('top vertex of tile (3,5)', w.x === -64 && w.y === 128);
+  let g = worldToGrid(64, 576); t('inverse of appendix A', near(g.x, 19) && near(g.y, 17));
+  let ok = true; for (let i = 0; i < 200; i++) { const a = Math.random() * 80 - 20, b = Math.random() * 80 - 20, p = gridToWorld(a, b), q = worldToGrid(p.x, p.y); ok = ok && near(q.x, a, 1e-9) && near(q.y, b, 1e-9); }
+  t('round trip x200', ok);
+
+  // Camera basics.
+  const B = boardBounds(10, 10); t('boardBounds', B.minX === -320 && B.maxX === 320 && B.minY === 0 && B.maxY === 320);
+  let c = new Camera({ bounds: B }); c.setViewport(800, 600, 2);
+  c.flyTo(0, 160, 1, { instant: true });
+  let s = c.worldToScreen(0, 160); t('centre maps to view centre', s.x === 400 && s.y === 300);
+  s = c.worldToScreen(64, 176); t('worldToScreen offset', s.x === 464 && s.y === 316);
+  let b = c.screenToWorld(464, 316); t('screenToWorld inverse', near(b.x, 64) && near(b.y, 176));
+  g = c.screenToGrid(400, 300); w = gridToWorld(g.x, g.y); t('screenToGrid', near(w.x, 0) && near(w.y, 160));
+
+  // zoomAt keeps the world point under the pointer fixed (after settling).
+  const before = c.screenToWorld(600, 200); c.zoomAt(1.5, 600, 200); c.reducedMotion = true; c.update(16);
+  const after = c.screenToWorld(600, 200); t('zoomAt keeps pointer point fixed', near(before.x, after.x, 1e-6) && near(before.y, after.y, 1e-6));
+  t('zoom clamps to max 2', (c.zoomAt(10), c.update(16), c.zoom === 2));
+  t('zoom clamps to min 0.5', (c.zoomAt(0.001), c.update(16), c.zoom === 0.5));
+  c.zoomAt(2); c.zoomAt(1.1); c.zoomAt(1 / 1.1); c.update(16); t('zoom returns exactly to 1', c.zoom === 1);
+
+  // Clamp: the view centre cannot leave the town bounds.
+  c.panBy(-1e6, -1e6); c.update(16); t('pan clamped to bounds', c.x === B.maxX && c.y === B.maxY);
+  c.panBy(1e6, 1e6); c.update(16); t('pan clamped to bounds (other side)', c.x === B.minX && c.y === B.minY);
+
+  // Easing: ~0.15 per 16 ms, returns true while moving, false once settled; whole-frame independent.
+  c = new Camera({ bounds: B }); c.setViewport(800, 600, 1); c.flyTo(0, 0, 1, { instant: true });
+  c.flyTo(100, 0, 1); let moved = c.update(16);
+  t('ease 0.15 per 16 ms', moved && near(c.x, 15, 1e-9));
+  c.update(32); t('ease frame-rate independent', near(c.x, 100 - 85 * 0.85 * 0.85, 1e-9));
+  let n = 0; while (c.update(16) && n < 500) n++; t('settles exactly on target', c.x === 100 && n < 100);
+  t('update false when idle', c.update(16) === false);
+
+  // panBy cancels a flight.
+  c.flyTo(-200, 200, 1.5); c.update(16); t('flying flag', c.flying === true);
+  const cx = c.x; c.panBy(10, 0); t('panBy cancels flight (stops where it is)', c.flying === false && near(c.target.x, cx - 10 / c.target.zoom, 1e-3));
+  c.flyTo(-200, 200, 1.5); c.zoomAt(1.1, 0, 0); t('zoomAt cancels flight', c.flying === false);
+
+  // reducedMotion jumps; reset fits the town.
+  c.reducedMotion = true; c.flyTo(50, 60, 1.25); c.update(16); t('reducedMotion jumps', c.x === 50 && c.y === 60 && c.zoom === 1.25);
+  const big = new Camera({ bounds: boardBounds(32, 32) }); big.setViewport(1280, 800, 1); big.reset({ instant: true });
+  const tl = big.worldToScreen(-1024, 0), br = big.worldToScreen(1024, 1024);
+  t('reset fits whole town', tl.x >= 0 && tl.y >= 0 && br.x <= 1280 && br.y <= 800 && big.zoom >= 0.5 && big.zoom <= 1);
+
+  window.__isoResults = R;
+  document.getElementById('out').innerHTML = R.map(r => (r.ok ? 'PASS ' : '<span class="f">FAIL</span> ') + r.name).join('\n') +
+    '\n\n' + R.filter(r => r.ok).length + '/' + R.length + ' passed';
+</script>
+</body>
+</html>

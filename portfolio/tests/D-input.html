@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Input test</title><canvas id="town" width="400" height="300" style="width:400px;height:300px"></canvas><div id="map" style="width:180px;height:130px"></div><script>
+window.calls=[]; window.Town={iso:{gridToWorld:(x,y)=>({x:(x-y)*32,y:(x+y)*16}),worldToGrid:(x,y)=>({x:(x/32+y/16)/2,y:(y/16-x/32)/2})}};
+const camera={viewW:400,viewH:300,zoom:1,panBy:(...a)=>calls.push(['pan',...a]),zoomAt:(...a)=>calls.push(['zoom',...a]),flyTo:(...a)=>calls.push(['fly',...a]),reset:()=>calls.push(['reset']),screenToWorld:(x,y)=>({x:x-200,y:y-150})};
+const building={kind:'building',buildingId:'b',filmId:'film-01',gridX:1,gridY:1,footprintW:1,footprintH:1,state:'closed'};
+window.state={camera,scene:{gridW:10,gridH:10,drawables:[building],streets:[],films:new Map([['film-01',{buildingId:'b'}]]),buildings:new Map([['b',building]])}};
+window.ui={select:id=>{state.selected=id;calls.push(['select',id])},openFilm:id=>calls.push(['open',id]),showTooltip:()=>{},hideTooltip:()=>{},focusSearch:()=>calls.push(['search']),closeAll:()=>{}};
+</script><script src="../js/minimap.js"></script><script src="../js/input.js"></script><script>state.minimap=Town.minimap.create(state,document.querySelector('#map'),id=>calls.push(['pick',id])); Town.input.attach(state,{canvas:document.querySelector('#town'),ui,renderer:{hitTest:()=>building},onChange:()=>{}}); state.minimap.draw();</script>
