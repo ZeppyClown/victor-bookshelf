@@ -69,6 +69,48 @@ const hex = (v, d = '') => {
   if (/^[0-9a-f]{8}$/i.test(h)) h = h.slice(0, 6);
   return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toUpperCase() : d;
 };
+// Spine from the real cover: Gemini looks at each cover image and specifies the matching spine.
+const SPINE = { type: 'OBJECT', properties: { id: { type: 'STRING' }, spine: { type: 'STRING' }, title: { type: 'STRING' }, author: { type: 'STRING' },
+  style: { type: 'STRING', enum: STYLES }, type: { type: 'STRING', enum: TYPES }, caps: { type: 'BOOLEAN' } },
+  required: ['id', 'spine', 'title', 'author', 'style', 'type', 'caps'] };
+const SPINE_SCHEMA = { type: 'OBJECT', properties: { books: { type: 'ARRAY', items: SPINE } }, required: ['books'] };
+const SPINE_SYSTEM = `You design the spine of a physical book from a photo of its front cover. Publishers make the spine match the cover, so read the cover image itself.
+For each image, return (keeping its id):
+- spine: the spine background colour, normally the cover's main background colour, as #RRGGBB.
+- title: the colour of the title lettering on the cover, as #RRGGBB.
+- author: the colour of the author's name on the cover, as #RRGGBB.
+- style: solid = spine in the cover colour (most books); band = pale spine with coloured bands; frame = pale spine with a coloured border; dark = black spine; paper = pale spine with coloured title.
+- type: the cover's title lettering. serif, sans (bold sans-serif or slab), or italic (script or serif italic).
+- caps: true if the title on the cover is in capital letters.`;
+async function coverPart(url) {           // the cover as inline image data for Gemini (catalogue hosts only, max 3 MB)
+  const r = await fetch(safeImg(url), { signal: AbortSignal.timeout(8000) });
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok || !/^image\/(jpeg|png|webp)/.test(type)) throw new Error('cover ' + r.status);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > 3e6) throw new Error('cover too big');
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return { inline_data: { mime_type: type.split(';')[0], data: btoa(bin) } };
+}
+// One Gemini call (no Search) for up to 8 books with covers. Returns {id: spine}; failures return {} and the page falls back to colours sampled from the cover.
+async function spines(env, books) {
+  const withImg = books.filter(b => b.img).slice(0, 8);
+  if (!withImg.length) return {};
+  const parts = [];
+  for (const b of withImg) {
+    try { const img = await coverPart(b.img); parts.push({ text: `id: ${b.id}. Cover of "${b.t}" by ${b.au}:` }, img); } catch { }
+  }
+  if (!parts.length) return {};
+  const q = await spend(env);
+  if (q.fail) return {};
+  try {
+    const g = await askGemini(env, parts, false, SPINE_SYSTEM, SPINE_SCHEMA), out = {};
+    for (const d of Array.isArray(g.books) ? g.books : []) {
+      const sp = { bg: hex(d.spine), t: hex(d.title), a: hex(d.author), st: STYLES.includes(d.style) ? d.style : 'solid', ty: TYPES.includes(d.type) ? d.type : 'serif', up: d.caps !== false };
+      if (d.id && sp.bg) out[d.id] = sp;
+    }
+    return out;
+  } catch { return {}; }
+}
 const look = g => ({ pal: [hex(g.accent), hex(g.accent2)],
   bg: hex(g.cover), ink: hex(g.ink), st: STYLES.includes(g.style) ? g.style : '', ty: TYPES.includes(g.type) ? g.type : '' });
 
@@ -129,7 +171,7 @@ async function askGemini(env, query, search = true, system = SYSTEM, schema = SC
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: query }] }],
+      contents: [{ role: 'user', parts: typeof query === 'string' ? [{ text: query }] : query }],
       ...(search ? { tools: [{ google_search: {} }] } : {}),
       generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.3 },
     }),
@@ -173,7 +215,7 @@ async function googleBooks(t, au, env) {
 async function enrich(e, env) {
   const [gb, ol] = await Promise.all([googleBooks(e.title, e.author, env).catch(() => null), openLibrary(e.title, e.author).catch(() => null)]);
   if (!gb && !ol) return e;
-  const years = [ol?.year, gb?.year].filter(y => Number.isInteger(y) && y > 0 && y < 2100);
+  const years = [ol?.year, gb?.year, e.year].filter(y => Number.isInteger(y) && y > 0 && y < 2100);
   const pages = [gb?.pages, ol?.pages].find(p => Number.isInteger(p) && p > 0 && p < 10000);
   return { ...e, year: years.length ? Math.min(...years) : e.year, pages: pages || e.pages,     // earliest year = first publication
     link: e.link || gb?.url || ol?.url || '', _pub: gb?.publisher || ol?.publisher, _isbn: gb?.isbn || ol?.isbn,
@@ -279,6 +321,11 @@ export default {
           if (s.books.some(b => b.t.toLowerCase() === book.t.toLowerCase() && b.au.toLowerCase() === book.au.toLowerCase())) { skipped.push(`${book.t} (already on the shelf)`); continue; }
           s.books.push(book); s.assign[book.id] = shelf; added.push(book);
         }
+        if (added.length) {                       // step 3: spines read from the real covers (one more Gemini call, no Search)
+          const sp = await spines(env, added);
+          Object.assign(s, await loadState(env));
+          for (const b of added) { if (b.img) b.sp = sp[b.id] || {}; if (!s.books.some(x => x.id === b.id)) { s.books.push(b); s.assign[b.id] = shelf; } }
+        }
         const out = { added, skipped, quota: quotaInfo(q) };
         if (!added.length) return json({ ...out, error: skipped.length ? 'Nothing added: ' + skipped.join(', ') + '. Try adding the author.' : 'Gemini returned no books.' }, 404);
         return json({ ...out, state: await saveState(env, s) });
@@ -307,24 +354,28 @@ export default {
           return [b.id, { y: e.year, len: e.pages ? e.pages + ' pages' : b.len, url, cta: b.cta || (url ? 'Read more' : ''), ...catFields(e), ck: 2 }];
         }));
         Object.assign(s, await loadState(env));
-        for (const [id, u] of done) { const b = s.books.find(x => x.id === id); if (b) Object.assign(b, u); }
+        for (const [id, u] of done) { const b = s.books.find(x => x.id === id); if (b) { Object.assign(b, u); if (u.img) delete b.sp; } }   // a newly found cover gets its spine read next
         return json({ updated: done.filter(([, u]) => u.src.length).length, of: todo.length, state: await saveState(env, s) });
       }
-      if (req.method === 'POST' && pathname === '/restyle') {         // one Gemini call designs every book added before spine styles existed
-        const todo = s.books.filter(b => !b.st).slice(0, 25);
-        if (!todo.length) return json({ updated: 0, state: s });
-        const q = await spend(env);
-        if (q.fail) return json(...q.fail);
-        let g;
-        try { g = await askGemini(env, JSON.stringify(todo.map(b => ({ id: b.id, title: b.t, author: b.au }))), true, LOOK_SYSTEM, LOOK_SCHEMA); }
-        catch (e) { return json({ error: e.name === 'TimeoutError' ? 'Gemini took too long to answer. Please try again.' : e.message }, 502); }
+      if (req.method === 'POST' && pathname === '/restyle') {         // books added earlier: recall a design (no cover) and read spines from covers
+        const recall = s.books.filter(b => !b.st).slice(0, 25), cover = s.books.filter(b => b.img && !b.sp).slice(0, 8);
+        if (!recall.length && !cover.length) return json({ updated: 0, state: s });
+        let g = { books: [] };
+        if (recall.length) {
+          const q = await spend(env);
+          if (q.fail) return json(...q.fail);
+          try { g = await askGemini(env, JSON.stringify(recall.map(b => ({ id: b.id, title: b.t, author: b.au }))), true, LOOK_SYSTEM, LOOK_SCHEMA); }
+          catch (e) { return json({ error: e.name === 'TimeoutError' ? 'Gemini took too long to answer. Please try again.' : e.message }, 502); }
+        }
+        const sp = await spines(env, cover);
         Object.assign(s, await loadState(env));
         let updated = 0;
         for (const d of Array.isArray(g.books) ? g.books : []) {
           const b = d && s.books.find(x => x.id === d.id && !x.st);
           if (b) { Object.assign(b, look(d)); b.st = b.st || 'paper'; updated++; }
         }
-        return json({ updated, state: updated ? await saveState(env, s) : s });
+        for (const c of cover) { const b = s.books.find(x => x.id === c.id && !x.sp); if (b) { b.sp = sp[b.id] || {}; if (sp[b.id]) updated++; } }
+        return json({ updated, state: await saveState(env, s) });
       }
       if (req.method === 'POST' && pathname === '/restore') {
         s.hidden = []; return json(await saveState(env, s));
