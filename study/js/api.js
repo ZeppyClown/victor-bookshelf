@@ -14,6 +14,8 @@
   function event(s, t, type, data = {}) { s.events.push({t, type, data}); s.events = s.events.slice(-50); }
   function add(s, t, key, n) { roll(s, t); s.totals[key] += n; s.today[key] += n; }
   const WAVE_MS = 20000;
+  const SPEEDS = [1, 2, 5, 10];
+  const sessionScale = (session, base) => base / (SPEEDS.includes(session.speed) ? session.speed : 1);
   const POWERS = [
     {id: 'rapid', name: 'Rapid fire', description: 'Towers fire more often.'},
     {id: 'reach', name: 'Long reach', description: 'Towers engage enemies farther out.'},
@@ -157,10 +159,11 @@
   function reconcile(s, now, scale = 1) {
     while (s.session.phase !== 'idle' && s.session.phaseEndsAt <= now) {
       const t = s.session.phaseEndsAt;
-      if (s.session.phase === 'focus') finish(s, t, true, scale);
-      else finishBreak(s,t,scale);
+      const pace = sessionScale(s.session, scale);
+      if (s.session.phase === 'focus') finish(s, t, true, pace);
+      else finishBreak(s,t,pace);
     }
-    battle(s, now, scale);
+    battle(s, now, sessionScale(s.session, scale));
     roll(s, now); return s;
   }
   function run(s, method, path, body, now, scale = 1) {
@@ -171,12 +174,15 @@
     else if (method === 'POST' && path === '/api/session/start') {
       if (s.session.phase !== 'idle') fail(409, 'Session active');
       if (!Number.isInteger(body.focusMin) || body.focusMin < 1 || body.focusMin > 180 || !Number.isInteger(body.breakMin) || body.breakMin < 1 || body.breakMin > 60) fail(400, 'Invalid duration');
+      const speed = body.speed ?? 1;
+      if (!SPEEDS.includes(speed)) fail(400, 'Invalid timer speed');
+      const pace = sessionScale({speed}, scale);
       const rounds = body.totalMin == null ? null : roundPlan(body.totalMin, body.focusMin, body.breakMin);
       if (rounds && !rounds.length) fail(400, 'Invalid total duration');
-      s.session = {id: id(), phase: 'focus', focusMin: body.focusMin, breakMin: body.breakMin, startedAt: now, phaseStartedAt: now, phaseEndsAt: now + body.focusMin * 60000 * scale, seed: Math.floor(Math.random() * 2147483647), wavesResolved: 0, exact: body.exact === true, longBreak: false};
+      s.session = {id: id(), phase: 'focus', speed, focusMin: body.focusMin, breakMin: body.breakMin, startedAt: now, phaseStartedAt: now, phaseEndsAt: now + body.focusMin * 60000 * pace, seed: Math.floor(Math.random() * 2147483647), wavesResolved: 0, exact: body.exact === true, longBreak: false};
       if (rounds) {
         Object.assign(s.session,{rounds,round:0,exact:true});
-        beginRound(s,now,scale);
+        beginRound(s,now,pace);
       } else event(s, now, 'focus_start', {id: s.session.id});
     } else if (method === 'POST' && path === '/api/session/power') {
       if (s.session.phase !== 'break' || s.session.power) fail(409, 'A power-up can be chosen once per break.');
@@ -186,8 +192,8 @@
       if (body.id === 'reinforce') {
         s.siege.hp = {};
       } else s.siege.powers[body.id] = (s.siege.powers[body.id] || 0) + 1;
-    } else if (method === 'POST' && path === '/api/session/abandon') { if (s.session.phase === 'focus') finish(s, now, false, scale); }
-    else if (method === 'POST' && path === '/api/session/skip-break') { if (s.session.phase === 'break') finishBreak(s,now,scale); }
+    } else if (method === 'POST' && path === '/api/session/abandon') { if (s.session.phase === 'focus') finish(s, now, false, sessionScale(s.session,scale)); }
+    else if (method === 'POST' && path === '/api/session/skip-break') { if (s.session.phase === 'break') finishBreak(s,now,sessionScale(s.session,scale)); }
     else if (method === 'POST' && path === '/api/tasks') { s.tasks.push({id: id(), title: title(body.title), done: false, createdAt: now, doneAt: null, awarded: false}); }
     else if (/^\/api\/tasks\/[^/]+$/.test(path) && (method === 'PATCH' || method === 'DELETE')) {
       const task = s.tasks.find(x => x.id === decodeURIComponent(path.slice(11)));
@@ -207,7 +213,7 @@
         }
       }
     } else fail(404, 'Not found');
-    return {...s, now, timeScale: scale};
+    return {...s, now, timeScale: sessionScale(s.session, scale)};
   }
   g.StudyRules = {initial, reconcile, run, date, waveUnits, townFor, growth, POWERS, roundPlan};
   if (!g.window || !g.localStorage) return;
@@ -293,7 +299,7 @@
     },
     lock() { g.localStorage.removeItem(KEY); notify(); },
     getState: () => request('GET', '/api/state'),
-    startSession: (focusMin, breakMin, totalMin) => request('POST', '/api/session/start', {focusMin, breakMin, totalMin, exact:true}),
+    startSession: (focusMin, breakMin, totalMin, speed) => request('POST', '/api/session/start', {focusMin, breakMin, totalMin, speed, exact:true}),
     choosePower: id => request('POST', '/api/session/power', {id}),
     abandon: () => request('POST', '/api/session/abandon'),
     skipBreak: () => request('POST', '/api/session/skip-break'),

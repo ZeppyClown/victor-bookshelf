@@ -81,6 +81,11 @@
           <label><span>Focus per round (min)</span><input type="text" name="focus" inputmode="numeric" maxlength="3" value="45"></label>
           <label class="duration-break"><span>Break per round (min)</span><input type="text" name="break" inputmode="numeric" maxlength="2" value="15"></label>
         </div>
+        <label class="timer-speed"><span>Timer speed</span>
+          <select name="speed">
+            <option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+          </select>
+        </label>
         <p class="hint" id="duration-hint" data-ref="hint"></p>
         <button type="submit" class="btn btn-primary btn-wide" data-ref="startBtn">Start focus</button>
       </form>
@@ -161,6 +166,7 @@
     setup.elements.minutes.value = savedTotal % 60;
     setup.elements.focus.value = prefs.focus || (prefs.total && !prefs.block ? Math.max(1, savedTotal - (prefs.brk || 5)) : 45);
     setup.elements.break.value = prefs.brk || 15;
+    setup.elements.speed.value = [1,2,5,10].includes(prefs.speed) ? prefs.speed : 1;
     const readMinutes = input => /^\d+$/.test(input.value.trim()) ? Number(input.value) : NaN;
     const durationText = value => {
       const hours = Math.floor(value / 60), minutes = value % 60;
@@ -173,18 +179,18 @@
       const total = block === 'custom' ? (minutes < 60 ? hours * 60 + minutes : NaN) : Number(block);
       const focusMin = readMinutes(setup.elements.focus), breakMin = readMinutes(setup.elements.break);
       const rounds = window.StudyRules.roundPlan(total,focusMin,breakMin);
-      return {block,total,focusMin,breakMin,rounds,ok:!!rounds.length};
+      return {block,total,focusMin,breakMin,speed:Number(setup.elements.speed.value),rounds,ok:!!rounds.length};
     }
     function updateSetup(save) {
       const c = chosen();
       $.blockCustom.hidden = c.block !== 'custom';
       const last = c.rounds.at(-1);
       const short = last && (last.focusMin !== c.focusMin || last.breakMin !== c.breakMin);
-      $.hint.textContent = c.ok ? `${plural(c.rounds.length,'round')} · ${durationText(c.total)} total${short ? ' · shorter last round' : ''}`
+      $.hint.textContent = c.ok ? `${plural(c.rounds.length,'round')} · ${durationText(c.total)} total${short ? ' · shorter last round' : ''}${c.speed > 1 ? ' · ' + fmt(c.total * 60000 / c.speed) + ' at ' + c.speed + '×' : ''}`
         : 'Enter a total up to 24 hours, 1–180 min of focus and 1–60 min of break.';
       $.startBtn.disabled = busy || locked || !c.ok;
       if (save === true && c.ok) {
-        try { localStorage.setItem(PREFS, JSON.stringify({block:c.block,total:c.total,focus:c.focusMin,brk:c.breakMin})); } catch {}
+        try { localStorage.setItem(PREFS, JSON.stringify({block:c.block,total:c.total,focus:c.focusMin,brk:c.breakMin,speed:c.speed})); } catch {}
       }
       if (!state || state.session.phase === 'idle') tick(true);
     }
@@ -297,7 +303,7 @@
       const c = chosen();
       if (!c.ok || busy) { updateSetup(); return; }
       lastNote = '';
-      call(api.startSession(c.focusMin, c.breakMin, c.total), $.timerNote, 'Couldn’t start the timer. Please try again.')
+      call(api.startSession(c.focusMin, c.breakMin, c.total, c.speed), $.timerNote, 'Couldn’t start the timer. Please try again.')
         .then(s => { if (s && s.session.phase === 'focus') $.abandonBtn.focus(); });
     });
     $.abandonBtn.addEventListener('click', () => openConfirm());
@@ -368,7 +374,7 @@
       let text, frac = 0;
       if (phase === 'idle') {
         const duration = chosen();
-        text = duration.ok ? fmt(duration.total * 60000) : '—';
+        text = duration.ok ? fmt(duration.total * 60000 / duration.speed) : '—';
       } else {
         const now = serverNow(), left = sess.phaseEndsAt - now, span = Math.max(1, sess.phaseEndsAt - sess.phaseStartedAt);
         text = fmt(left);
@@ -379,7 +385,7 @@
         }
       }
       if (sess.rounds && phase !== 'idle') {
-        $.phaseSub.textContent = `Round ${sess.round + 1} of ${sess.rounds.length}`;
+        $.phaseSub.textContent = `Round ${sess.round + 1} of ${sess.rounds.length}${sess.speed > 1 ? ' · ' + sess.speed + '×' : ''}`;
       }
       if (force || text !== lastShown) {
         lastShown = text;
