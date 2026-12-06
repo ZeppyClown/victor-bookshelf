@@ -66,11 +66,13 @@
       <p class="sr-only" aria-live="polite" data-ref="announce"></p>
 
       <form class="timer-setup" data-ref="setup" novalidate>
-        <div class="custom">
-          <label>Total time <input type="number" name="total" min="2" max="240" step="1" inputmode="numeric" value="20"> min</label>
-          <label>Break included <input type="number" name="break" min="1" max="60" step="1" inputmode="numeric" value="5"> min</label>
-        </div>
-        <p class="hint" data-ref="hint"></p>
+        <fieldset class="duration-fields">
+          <legend>Total session</legend>
+          <label><span>Hours</span><input type="text" name="hours" inputmode="numeric" maxlength="1" value="0" aria-describedby="duration-hint"></label>
+          <label><span>Minutes</span><input type="text" name="minutes" inputmode="numeric" maxlength="2" value="20" aria-describedby="duration-hint"></label>
+          <label class="duration-break"><span>Break (min)</span><input type="text" name="break" inputmode="numeric" maxlength="2" value="5" aria-describedby="duration-hint"></label>
+        </fieldset>
+        <p class="hint" id="duration-hint" data-ref="hint"></p>
         <button type="submit" class="btn btn-primary btn-wide" data-ref="startBtn">Start focus</button>
       </form>
 
@@ -143,20 +145,32 @@
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch {}
     const setup = $.setup;
-    setup.elements.total.value = prefs.total || 20;
+    const savedTotal = Number(prefs.total) || 20;
+    setup.elements.hours.value = Math.floor(savedTotal / 60);
+    setup.elements.minutes.value = savedTotal % 60;
     setup.elements.break.value = prefs.brk || 5;
+    const readMinutes = input => /^\d+$/.test(input.value.trim()) ? Number(input.value) : NaN;
+    const durationText = value => {
+      const hours = Math.floor(value / 60), minutes = value % 60;
+      return [hours && `${hours} hr`, minutes && `${minutes} min`].filter(Boolean).join(' ');
+    };
     function chosen() {
-      const total = Number(setup.elements.total.value), breakMin = Number(setup.elements.break.value);
-      const focusMin = total - breakMin;
-      return {focusMin, breakMin, ok: Number.isInteger(total) && Number.isInteger(breakMin) &&
+      const hours = setup.elements.hours.value === '' ? 0 : readMinutes(setup.elements.hours);
+      const minutes = setup.elements.minutes.value === '' ? 0 : readMinutes(setup.elements.minutes);
+      const breakMin = readMinutes(setup.elements.break);
+      const total = hours * 60 + minutes, focusMin = total - breakMin;
+      return {total, focusMin, breakMin, ok: Number.isInteger(hours) && hours <= 4 &&
+        Number.isInteger(minutes) && minutes <= 59 && Number.isInteger(breakMin) &&
         focusMin >= 1 && focusMin <= 180 && breakMin >= 1 && breakMin <= 60};
     }
     function updateSetup(save) {
       const c = chosen();
-      $.hint.textContent = c.ok ? `${c.focusMin} min focus + ${c.breakMin} min break.` : 'Enter 1–180 focus minutes and 1–60 break minutes.';
+      $.hint.textContent = c.ok ? `${durationText(c.focusMin)} focus · ${durationText(c.breakMin)} break`
+        : c.breakMin >= c.total ? 'The break must be shorter than the session.'
+        : 'Use 0–59 minutes and a 1–60 min break. Focus can be up to 3 hours.';
       $.startBtn.disabled = busy || locked || !c.ok;
-      if (save === true) {
-        try { localStorage.setItem(PREFS, JSON.stringify({total:setup.elements.total.value,brk:setup.elements.break.value})); } catch {}
+      if (save === true && c.ok) {
+        try { localStorage.setItem(PREFS, JSON.stringify({total:c.total,brk:c.breakMin})); } catch {}
       }
       if (!state || state.session.phase === 'idle') tick(true);
     }
@@ -339,7 +353,8 @@
       const sess = state.session, phase = sess.phase;
       let text, frac = 0;
       if (phase === 'idle') {
-        text = fmt(chosen().focusMin * 60000);
+        const duration = chosen();
+        text = duration.ok ? fmt(duration.focusMin * 60000) : '—';
       } else {
         const now = serverNow(), left = sess.phaseEndsAt - now, span = Math.max(1, sess.phaseEndsAt - sess.phaseStartedAt);
         text = fmt(left);
