@@ -7,12 +7,13 @@ camera slowly touring the gates. You don't play it; you glance at it. Spec: `doc
 `docs/SPEC.md`), contracts `docs/CONTRACTS-v0.2.md`. Not part of the portfolio, but it borrows the portfolio's
 Mekai kit atlas (`../portfolio/assets/atlas/`) for the buildings, streets and props.
 
-## Siege and workshop
+## Focus and town growth
 
-- Start a focus session to spawn waves of zombies and copper robots. Waves follow the town lanes and can damage a gate and a nearby wall. Health is saved in the same world as the timer.
-- Drag the defence view with a mouse or touch, or focus it and use the arrow keys. **Find attackers** jumps to the active gate. **Resume tour** returns to the automatic camera.
-- From the defence view, select **Mayor’s office** to enter through the clock tower and open the paper survey. Keyboard activation and reduced-motion settings open the office immediately.
-- Choose a damaged wall or gate in **Workshop** to restore it for 5 scrap. Crew members can be upgraded five times, starting at 10 scrap. Upgrades increase crew level and reduce wave damage. Earn scrap by completing focus minutes or ticking off a task for the first time.
+- Enter the total session time and the included break. Each accumulated hour of focus expands the starting settlement until it reaches the full-sized district ring.
+- Zombies and copper robots approach from different edges during focus. Towers swivel, shoot, arc or sweep a searchlight automatically.
+- On each completed focus break, choose one power-up. Rapid fire and Long reach increase tower capability, and Reinforce restores wall integrity.
+- Drag the defence view or use the arrow keys. Both views have zoom controls. **Find attackers** jumps to a wave and **Resume tour** returns to the automatic camera.
+- **Mayor’s office** enters the clock tower and opens the paper survey. Keyboard activation and reduced-motion settings open it immediately.
 
 ## Run it locally
 **Local mode (no server):** open `index.html` in a browser (`file://`). The state machine runs in the page and is
@@ -81,7 +82,7 @@ Then publish `study/` with the GitHub Pages site. Never set `DEV_TIME_SCALE` in 
 
 ## Tests
 ```sh
-node tests/battle.mjs              # waves, damage, repairs, scrap and crew upgrades
+node tests/battle.mjs              # waves, town growth and break power-ups
 node tests/server-local.mjs        # rules + browser client (fake clock, award once, SGT midnight, reconnect,
                                    #   password lock, base URL) + Worker helpers (timing-safe compare, CORS list)
 node tests/server-api.mjs          # starts wrangler dev on :8797 itself: alarms, API, persistence, auth (401),

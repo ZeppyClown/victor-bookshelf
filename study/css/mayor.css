@@ -123,3 +123,10 @@
 }
 
 .office-title { margin: 0; color: #fff5df; font: 600 1rem var(--font-display); }
+
+/* Enlarging the survey clips the paper to the window. */
+.mayor-map { overflow: hidden; }
+@media (min-width: 700px) {
+  .mayor-sheet { max-width: calc(100% - 186px); }
+  .mayor-side { flex-basis: 175px; min-width: 160px; }
+}

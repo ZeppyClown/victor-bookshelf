@@ -23,7 +23,6 @@
   // Opaque top of each tower above its ground point (px, measured from siege.png). Only used where the image can't be
   // read (file:// pages); over http(s) Study.isoatlas.top() measures the live art.
   const TOWER_TOP = { gunner: [54, 77, 87], gatling: [38, 47, 60], cannon: [48, 57, 64], tesla: [69, 85, 99], searchlight: [69, 85, 96] };
-  const WALL_TOP = 52, GATE_TOP = 67;
 
   const arr = a => (Array.isArray(a) ? a : []);
   const isNum = n => typeof n === 'number' && isFinite(n);
@@ -162,7 +161,8 @@
     // tour camera: clock only runs while the view is shown; `pin` = a lookAt() target that holds until tour()
     const tour = { i: -1, mode: 'hold', clock: 0, last: 0, until: 0, from: null, to: null, start: 0, dur: 0, pin: null, pos: null, clampBox: null };
     const cam = new Iso.Camera();
-    let officeShot = null;
+    let officeShot = null, zoomFactor = 1, modelTown = null;
+    const aims = new Map();
     let manual = false, drag = null, waveUnits = [], lastWaveTick = -Infinity, clockOffset = 0;
     const hooks = { effects: [], overlay: [] };
     const stats = { scale: 1, dpr: 1, zoom: 1, redraws: 0, drawn: 0, culled: 0, bars: 0, ready: false, sources: [], missing: [], camera: null };
@@ -185,7 +185,7 @@
       ctx.imageSmoothingEnabled = false;
       // whole-number backing scale: 1 CSS px per world px, or 2 where the 2x view still shows about a district
       const zoom = cssW >= CAM.zoom2W && cssH >= CAM.zoom2H ? 2 : 1;
-      cam.scale = Math.max(1, Math.round(zoom * dpr));
+      cam.scale = Math.round(zoom * dpr) * zoomFactor;
       stats.scale = cam.scale; stats.dpr = dpr; stats.zoom = cam.zoom; stats.cssW = cssW; stats.cssH = cssH;
     }
 
@@ -367,12 +367,37 @@
       taken.forEach((df, slotId) => {
         const sl = slotById.get(slotId); if (!sl) return;
         const type = TOWER_TYPES.includes(df.type) ? df.type : 'gunner', lvl = Math.max(1, Math.min(3, df.level | 0 || 1));
-        const sid = 'tw_' + type + '_l' + lvl + '_idle', p = cam.project(sl.gridX + 0.5, sl.gridY + 0.5);
+        const p = cam.project(sl.gridX + .5, sl.gridY + .5);
+        const power = override?.siege?.powers || {};
+        const range = Math.min(14, 8 + (power.reach || 0) * .8);
+        let target = null, nearest = range;
+        for (const unit of waveUnits) {
+          const distance = Math.hypot(unit.gx - sl.gridX - .5, unit.gy - sl.gridY - .5);
+          if (!unit.death && distance < nearest) { target = unit; nearest = distance; }
+        }
+        const period = Math.max(410, 980 - (power.rapid || 0) * 95);
+        const shot = ((now + sl.gridX * 31 + sl.gridY * 57) % period) / period;
+        const firing = !!target && shot < .5;
+        const sid = 'tw_' + type + '_l' + lvl + (firing ? '_fire' : '_idle');
         const frac = df.maxHp > 0 ? Math.max(0, Math.min(1, df.hp / df.maxHp)) : 1;
-        push({ depth: sl.gridX + sl.gridY, height: 100, id: 'tw:' + slotId, sid, p, f: atlas.frameAt(sid, now), tower: { frac, sl } });
+        const mark = target && cam.project(target.gx, target.gy, 14);
+        const facing = mark ? Math.atan2(mark.y - p.y, mark.x - p.x) : aims.get(slotId) || 0;
+        let angle = aims.get(slotId) ?? 0;
+        const turn = Math.atan2(Math.sin(facing-angle), Math.cos(facing-angle));
+        angle += (rm ? 1 : .29) * turn;
+        aims.set(slotId, angle);
+        push({depth:sl.gridX+sl.gridY,height:100,id:'tw:'+slotId,sid,p,
+          f: firing && !rm ? Math.floor(shot * period / (atlas.sprite(sid)?.frameMs || 100)) : atlas.frameAt(sid,now),
+          flip:Math.cos(angle)<0,tower:{frac,sl,type,angle,mark,firing,shot}});
+      });
+      // Residents keep walking when the town is viewed outside a focus session.
+      const residents = !town.bounds ? [] : Array.from({length:Math.min(5, 2 + Math.floor((town.bounds[1]-21)/2))}, (_,i) => {
+        const [a,b] = town.bounds, length = b-a-2, step = (now/1700 + i * 2.25) % (length*2);
+        const east = step < length, gx = a+1.5 + (east ? step : length*2-step), gy = i%2 ? a+1.5 : b-.5;
+        return {id:'resident-'+i,gx,gy,pieceId:'auto_newsboy_'+(east?'se':'nw'),frame:Math.floor(now/100)};
       });
       // units layer (later: enemies). depth = current tile, like the portfolio walkers
-      for (const u of units.concat(waveUnits)) {
+      for (const u of units.concat(waveUnits, residents)) {
         const p = cam.project(u.gx, u.gy, u.heightPx || 0);
         const frames = atlas.sprite(u.pieceId)?.frames || 1;
         const frame = rm ? 0 : u.death ? Math.min(u.frame, frames - 1) : (u.frame || 0) % frames;
@@ -391,6 +416,35 @@
           if (sp && sp.frames > 1 && !rm) anims.push({ id: fid, frame: atlas.frameAt(fid, now) });
         }
         if (d && d.lights && it.r) for (const l of d.lights) lamps.push({ x: it.r.x + l.x * s, y: it.r.y + l.y * s });
+        if (it.tower?.mark) {
+          const {type,angle,mark,firing,shot} = it.tower;
+          const sp = atlas.sprite(it.sid), muzzle = sp?.muzzle || [0,-24];
+          const pivotY = it.p.y + (muzzle[1] || -24) * s;
+          const length = (firing && type === 'cannon' ? 8 : 12) * s;
+          ctx.save();
+          ctx.translate(it.p.x, pivotY);
+          ctx.rotate(angle);
+          ctx.fillStyle = '#302a2a';
+          ctx.fillRect(0,-3*s,length,6*s);
+          ctx.fillStyle = type === 'tesla' ? '#91eaff' : '#d8b77b';
+          ctx.fillRect(0,-2*s,length,2*s);
+          ctx.restore();
+          if (firing) {
+            const x = it.p.x + Math.cos(angle)*length, y = pivotY + Math.sin(angle)*length;
+            ctx.save();
+            if (type === 'searchlight' || type === 'tesla') {
+              ctx.strokeStyle = type === 'tesla' ? '#91eaff' : 'rgba(255,230,144,.38)';
+              ctx.lineWidth = (type === 'tesla' ? 2 : 9) * s;
+              ctx.beginPath(); ctx.moveTo(x,y);
+              if (type === 'tesla') ctx.lineTo((x+mark.x)/2+3*s,(y+mark.y)/2-8*s);
+              ctx.lineTo(mark.x,mark.y); ctx.stroke();
+            } else {
+              const f = Math.min(1, shot * 2);
+              atlas.draw(ctx,type === 'cannon' ? 'pj_shell' : 'pj_tracer', x+(mark.x-x)*f,y+(mark.y-y)*f,s,Math.floor(f*2));
+            }
+            ctx.restore();
+          }
+        }
         if (it.tower) bars.push({ x: it.p.x, y: it.p.y - (artTop(it.sid, 80) + 3) * s, frac: it.tower.frac });
         if (it.unit && it.unit.maxHp > 0 && it.unit.hp < it.unit.maxHp) {
           const sp = atlas.sprite(it.sid);
@@ -412,14 +466,6 @@
         ctx.globalCompositeOperation = 'source-over';
       }
 
-      // wall + gate bars: one per segment, above its middle
-      const owners = [].concat(scene.walls.map(w => ({ o: w, gate: false })), scene.gates.map(g => ({ o: g, gate: true })));
-      for (const { o, gate } of owners) {
-        const n = gate ? 1 : Math.max(1, o.length | 0), axis = o.axis === 'y' ? 'y' : 'x';
-        const mx = o.gridX + (axis === 'x' ? n / 2 : 0.5), my = o.gridY + (axis === 'y' ? n / 2 : 0.5);
-        const p = cam.project(mx, my), sid = wallSprite({ kind: gate ? 'gate' : 'wall', axis, corner: false }, hpFrac(o.id));
-        bars.push({ x: p.x, y: p.y - (artTop(sid, gate ? GATE_TOP : WALL_TOP) + 3) * s, frac: hpFrac(o.id) });
-      }
       stats.bars = 0;
       for (const b of bars) if (b.y > -20 * s && b.y < H + 20 * s && b.x > -40 * s && b.x < W + 40 * s && bar(ctx, b.x, b.y, b.frac)) stats.bars++;
       ctx.imageSmoothingEnabled = false;
@@ -437,7 +483,7 @@
 
     // ----- lifecycle -----
     function prepare() {
-      town = window.STUDY_TOWN || null;
+      town = modelTown = (override?.totals && window.StudyRules?.townFor(override)) || window.STUDY_TOWN || null;
       if (!town) { stats.error = 'window.STUDY_TOWN missing'; return false; }
       scene = buildScene(town, atlas); ground = null; lawn = null; tour.clampBox = null; tour.pos = null; tour.i = -1;
       sizeDirty = true; dirty = true; ready = true;
@@ -476,6 +522,11 @@
     function stepTour(now) {
       if (!scene) return;
       if (manual) return;
+      if (town.bounds) {
+        const mid = (town.bounds[0] + town.bounds[1] + 1) / 2;
+        tour.pos = clampPos(findTarget(tour.pin) || {x:0,y:mid * 2 * HH - 68});
+        return;
+      }
       const dt = tour.last ? Math.min(250, Math.max(0, now - tour.last)) : 0;
       tour.last = now; tour.clock += dt;
       if (tour.i < 0) { tour.i = firstStop(); tour.pos = clampPos(stopPoint(scene.stops[tour.i])); tour.mode = 'hold'; tour.until = tour.clock + CAM.pauseMs; }
@@ -508,7 +559,7 @@
     function placeCamera() {
       if (!scene) return false;
       const p = clampPos(tour.pos || stopPoint(scene.stops[Math.max(0, tour.i)])), ox = cam.ox, oy = cam.oy, sc = cam.scale;
-      cam.place(sc, p.x, p.y);
+      cam.place(sc, p.x, p.y, true);
       stats.camera = { zoom: cam.zoom, scale: cam.scale, x: Math.round(p.x), y: Math.round(p.y), stop: tour.pin || (scene.stops[tour.i] || {}).id, pinned: !!tour.pin, mode: rm ? 'static' : tour.mode };
       return cam.ox !== ox || cam.oy !== oy;
     }
@@ -555,7 +606,7 @@
       const t = (now - shot.start) / 850;
       const approach = smooth(t / .72);
       const zoom = smooth((t - .24) / .76);
-      cam.place(cam.scale, shot.fromX + (shot.x - shot.fromX) * approach, shot.fromY + (shot.y - shot.fromY) * approach);
+      cam.place(cam.scale, shot.fromX + (shot.x - shot.fromX) * approach, shot.fromY + (shot.y - shot.fromY) * approach, true);
       shot.open = t > .52;
       canvas.style.transform = `scale(${1 + zoom * 3})`;
       dirty = true;
@@ -576,6 +627,7 @@
         if (next.length || waveUnits.length) dirty = true;
         waveUnits = next;
       }
+      if (!rm && town?.bounds && now - lastDraw >= 85) dirty = true;
       if (!dirty && anims.length && now - lastDraw >= 100) for (const a of anims) if (atlas.frameAt(a.id, now) !== a.frame) { dirty = true; break; }
       if (dirty) { dirty = false; lastDraw = now; try { render(); } catch (e) { console.error('[siege] render failed', e); } }
       raf = requestAnimationFrame(tick);
@@ -622,6 +674,7 @@
       },
       setState(state) {
         override = state || null;
+        if (ready && state?.totals && window.StudyRules?.townFor(state) !== modelTown) prepare();
         if (Number.isFinite(state?.now)) clockOffset = state.now - Date.now();
         if (state?.session?.phase !== 'focus') waveUnits = [];
         lastWaveTick = -Infinity;
@@ -634,6 +687,11 @@
         else if (raf) { cancelAnimationFrame(raf); raf = 0; }
       },
       resize: onResize,
+      zoomBy(step) {
+        zoomFactor = Math.round(Math.max(.4, Math.min(2.8, zoomFactor + step)) * 100) / 100;
+        if (tour.pos) manual = true;
+        onResize();
+      },
       enterOffice, cancelOffice,
       // Point the camera at a gate, district, slot or wall id and hold there (the simulation: the district under
       // attack). Returns false for an unknown id. tour() goes back to touring the gates.

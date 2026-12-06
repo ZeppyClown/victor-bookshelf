@@ -59,7 +59,7 @@ button, input { font: inherit; color: inherit; }
   gap: var(--gap);
   padding: var(--gap);
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "head" "window" "side" "crew";
+  grid-template-areas: "head" "window" "side";
   max-width: 1680px;
   margin: 0 auto;
 }
@@ -74,8 +74,8 @@ button, input { font: inherit; color: inherit; }
     height: 100dvh;
     min-height: 700px;
     grid-template-columns: minmax(0, 1fr) var(--side);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "head side" "window side" "crew side";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "head side" "window side";
   }
   .side { overflow-y: auto; overflow-x: hidden; padding: 0 6px 4px; margin: 0 -6px; }
   .planner { flex: 1 1 0; min-height: 250px; }
@@ -446,13 +446,14 @@ button, input { font: inherit; color: inherit; }
 .siege-controls button { pointer-events: auto; }
 @media (max-width: 599.98px) { .siege-controls span { display: none; } }
 .siege-controls[hidden] { display: none; }
-.defence-workshop { border-top: 1px dashed currentColor; margin-top: .75rem; padding-top: .6rem; }
-.defence-workshop h2 { font-size: 1rem; margin: 0; }
-.defence-workshop p { margin: .25rem 0; }
-.defence-workshop select { max-width: min(100%, 19rem); }
-.crew-upgrade, .defence-workshop button, .siege-controls button { border: 1px solid currentColor; border-radius: 5px; padding: .28rem .45rem; background: #fff5df; color: #312621; font: inherit; }
-.crew-upgrade:disabled, .defence-workshop button:disabled { opacity: .55; }
-.crew-member:has(.crew-upgrade) { flex-wrap: wrap; }
 
 .window-frame.office-entering { overflow: hidden; }
 .office-entering #outpost { transform-origin: center; cursor: default; }
+
+.town-zoom { position:absolute; z-index:3; left:14px; bottom:14px; display:flex; gap:4px; }
+.town-zoom[hidden] { display:none; }
+.town-zoom button { min-width:36px; min-height:36px; border:1px solid #312621; border-radius:5px; background:#fff5df; color:#312621; font-size:1.2rem; cursor:pointer; }
+.break-powers { display:flex; flex-wrap:wrap; gap:.4rem; margin:.4rem 0; }
+.break-powers p { flex-basis:100%; margin:0; }
+
+.siege-controls button { border:1px solid currentColor; border-radius:5px; padding:.28rem .45rem; background:#fff5df; color:#312621; font:inherit; }

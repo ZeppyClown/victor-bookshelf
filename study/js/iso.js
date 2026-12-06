@@ -39,9 +39,9 @@
     }
     // Whole-number framing (the defence view): backing scale `scale` (an integer), world point (cx, cy) in the middle
     // of the viewport, offsets rounded to whole backing pixels so nearest-neighbour blits stay exact.
-    place(scale, cx, cy) {
+    place(scale, cx, cy, fractional = false) {
       this.box = null;
-      this.scale = Math.max(1, Math.round(scale));
+      this.scale = fractional ? scale : Math.max(1, Math.round(scale));
       this.cx = cx; this.cy = cy;
       this.ox = Math.round(this.W / 2 - cx * this.scale);
       this.oy = Math.round(this.H / 2 - cy * this.scale);

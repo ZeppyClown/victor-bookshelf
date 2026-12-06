@@ -14,81 +14,113 @@
   function event(s, t, type, data = {}) { s.events.push({t, type, data}); s.events = s.events.slice(-50); }
   function add(s, t, key, n) { roll(s, t); s.totals[key] += n; s.today[key] += n; }
   const WAVE_MS = 20000;
-  const MAX_RANK = 5;
-  const upgradeCost = c => 10 * ((c.rank || 0) + 1);
-  function laneFor(town, session, wave) {
-    const first = Math.max(0, town.lanes.findIndex(l => l.target === 'gate-w'));
-    return town.lanes[wave === 0 ? first : (first + wave + session.seed % town.lanes.length) % town.lanes.length];
+  const POWERS = [
+    {id: 'rapid', name: 'Rapid fire', description: 'Towers fire more often.'},
+    {id: 'reach', name: 'Long reach', description: 'Towers engage enemies farther out.'},
+    {id: 'reinforce', name: 'Reinforce', description: 'Restore the town walls.'}
+  ];
+  const growth = s => Math.floor(((s?.totals?.focusMin || 0) + (s?.session?.phase === 'focus' ?
+    Math.floor(elapsed(s.session, s.now || s.session.phaseStartedAt, s.timeScale || 1) / 60000) : 0)) / 60);
+  const towns = new Map();
+  function townFor(s) {
+    const base = g.STUDY_TOWN;
+    if (!base) return null;
+    const tier = Math.min(10, growth(s));
+    if (towns.has(tier)) return towns.get(tier);
+    const lo = 14 - tier, hi = 21 + tier;
+    const walls = [
+      {id: 'inner-n', axis: 'x', gridX: lo, gridY: lo, length: hi-lo+1},
+      {id: 'inner-s', axis: 'x', gridX: lo, gridY: hi, length: hi-lo+1},
+      {id: 'inner-w', axis: 'y', gridX: lo, gridY: lo+1, length: hi-lo-1},
+      {id: 'inner-e', axis: 'y', gridX: hi, gridY: lo+1, length: hi-lo-1}
+    ].map(w => ({...w, district: 'centre', maxHp: w.length * 50}));
+    const slots = [[16,16],[19,16],[16,19],[19,19],[17,20]].map(([gridX,gridY],i) => ({id:'starter-'+i, gridX, gridY, district:'centre'}));
+    const reserved = new Set(slots.map(p => p.gridX+','+p.gridY));
+    const inside = (item, size) => item.gridX>lo && item.gridY>lo && item.gridX+size-1<hi && item.gridY+size-1<hi;
+    const home = {id:'starter-home',pieceId:'bld_bakery',gridX:17,gridY:15,district:'centre'};
+    const reservedForBuilding = [...slots, ...[0,1].flatMap(x=>[0,1].map(y=>({gridX:home.gridX+x,gridY:home.gridY+y})))];
+    const buildings = [home, ...base.buildings.filter(b => inside(b,2) && !reservedForBuilding.some(p=>p.gridX>=b.gridX && p.gridX<b.gridX+2 && p.gridY>=b.gridY && p.gridY<b.gridY+2))];
+    const extras = base.slots.filter(p => inside(p,1) && !reserved.has(p.gridX+','+p.gridY) &&
+      !buildings.some(b=>p.gridX>=b.gridX && p.gridX<b.gridX+2 && p.gridY>=b.gridY && p.gridY<b.gridY+2)).slice(0,tier);
+    const extraIds = new Set(extras.map(p=>p.id));
+    for (const p of extras) reserved.add(p.gridX+','+p.gridY);
+    const props = base.props.filter(p => inside(p,1) && !reserved.has(p.gridX+','+p.gridY));
+    const road = p => ({type:'pavement', path:p});
+    const streets = [
+      road([[lo+1,lo+1],[hi-1,lo+1]]), road([[lo+1,hi-1],[hi-1,hi-1]]),
+      road([[lo+1,lo+1],[lo+1,hi-1]]), road([[hi-1,lo+1],[hi-1,hi-1]])
+    ];
+    const demo = {hp:{}, defences:slots.map((p,i)=>({slot:p.id,type:['gunner','gatling','cannon','tesla','searchlight'][i],level:1,hp:100,maxHp:100})).concat(base.demo.defences.filter(d=>extraIds.has(d.slot)))};
+    const town = {...base, bounds:[lo,hi], walls, slots:slots.concat(extras), buildings, props, streets, demo, gates:[], lanes:[],
+      districts:[{id:'centre',name:'Clocktower Square',color:'#b08d57',rects:[[lo+1,lo+1,hi-lo-1,hi-lo-1]]}]};
+    towns.set(tier,town);
+    return town;
   }
   function elapsed(session, now, scale) {
     return Math.max(0, Math.min(session.phaseEndsAt, now) - session.phaseStartedAt) / scale;
   }
   function defence(s) {
-    const town = g.STUDY_TOWN;
-    if (!town) return;
-    s.siege ||= {hp: {...town.demo.hp}};
-    s.siege.scrap ??= s.totals.scrap;
-    return town;
+    if (!g.STUDY_TOWN) return;
+    s.siege ||= {hp:{}};
+    s.siege.powers ||= {};
+    return townFor(s);
+  }
+  function chosenWall(town, seed, wave, offset) {
+    const n = town.walls.length;
+    return town.walls[(seed + wave * 11 + offset * Math.max(1, Math.floor(n / 4))) % n];
   }
   function battle(s, now, scale) {
-    const town = defence(s), session = s.session;
-    if (!town || session.phase !== 'focus' || !town.lanes.length) return;
+    const session = s.session;
+    defence(s);
+    const town = townFor({...s, now, timeScale:scale});
+    if (!town || session.phase !== 'focus') return;
     const waves = Math.floor((elapsed(session, now, scale) + WAVE_MS - 14000) / WAVE_MS);
     if (session.wavesResolved == null) session.wavesResolved = waves;
-    const strength = s.crew.reduce((n, c) => n + (c.rank || 0), 0);
-    while ((session.wavesResolved || 0) < waves) {
-      const lane = laneFor(town, session, session.wavesResolved || 0);
-      const wall = town.walls.find(w => w.district === lane.district && (s.siege.hp[w.id] ?? 1) > 0);
-      const damage = 0.085 / (1 + strength * 0.13);
-      for (const target of [lane.target, wall?.id]) if (target) {
-        s.siege.hp[target] = Math.max(0, (s.siege.hp[target] ?? 1) - damage);
-      }
-      session.wavesResolved = (session.wavesResolved || 0) + 1;
+    while (session.wavesResolved < waves) {
+      const wall = chosenWall(town, session.seed, session.wavesResolved++, 0);
+      const powers = s.siege.powers;
+      const damage = 0.017 / (1 + ((powers.rapid || 0) + (powers.reach || 0)) * .18);
+      s.siege.hp[wall.id] = Math.max(0, (s.siege.hp[wall.id] ?? 1) - damage);
     }
   }
   function waveUnits(s, now) {
-    const town = g.STUDY_TOWN, session = s?.session;
-    if (!town?.lanes.length || session?.phase !== 'focus') return [];
+    const session = s?.session;
+    if (session?.phase !== 'focus') return [];
+    const town = townFor({...s, now});
+    if (!town?.walls.length) return [];
     const time = elapsed(session, now, s.timeScale || 1);
-    const wave = Math.floor(time / WAVE_MS);
-    const lane = laneFor(town, session, wave);
-    const age = time % WAVE_MS;
-    const tiles = [lane.path[0]];
-    for (const [tx, ty] of lane.path.slice(1)) {
-      let [x, y] = tiles[tiles.length - 1];
-      while (x !== tx || y !== ty) {
-        x += Math.sign(tx - x); y += Math.sign(ty - y);
-        tiles.push([x, y]);
-      }
-    }
+    const wave = Math.floor(time / WAVE_MS), age = time % WAVE_MS;
     const types = ['hz_small', 'hz_big', 'hz_axe', 'hr_scuttler', 'hr_walker', 'hr_brute'];
     const units = [];
-    for (let i = 0; i < 3; i++) {
-      const t = age - i * 1300;
-      if (t < 0 || t >= 17000) continue;
-      const progress = Math.min(1, .35 + .65 * t / 10500) * (tiles.length - 1);
-      const segment = Math.min(tiles.length - 2, Math.floor(progress));
-      const [x, y] = tiles[segment], [ex, ey] = tiles[segment + 1];
-      const dx = ex - x, dy = ey - y, k = progress - segment;
-      const heading = dx ? dx > 0 ? 'se' : 'nw' : dy > 0 ? 'sw' : 'ne';
+    for (let i = 0; i < 4; i++) {
+      const t = age - i * 700;
+      if (t < 0 || t >= 17200) continue;
+      const wall = chosenWall(town, session.seed, wave, i);
+      const horizontal = wall.axis === 'x';
+      const nx = horizontal ? 0 : Math.sign(wall.gridX - 17.5);
+      const ny = horizontal ? Math.sign(wall.gridY - 17.5) : 0;
+      const along = .5 + ((session.seed + wave * 17 + i * 7) % wall.length);
+      const x = wall.gridX + (horizontal ? along : .5), y = wall.gridY + (horizontal ? .5 : along);
+      const distance = 1 + Math.max(0, 1 - t / 10500) * (5 + i * .6);
+      const heading = nx ? nx > 0 ? 'nw' : 'se' : ny > 0 ? 'ne' : 'sw';
       const action = t < 10500 ? 'walk' : t < 14100 ? 'attack' : 'death';
-      const unit = types[(wave + i + (wave ? 2 : 0)) % types.length];
-      const frame = Math.floor((action === 'death' ? t - 14100 : t) / 120);
-      units.push({ id: wave + '-' + i, target: lane.target, gx: x + dx * k + 0.5 + dy * (i - 1) * 0.29,
-        gy: y + dy * k + 0.5 - dx * (i - 1) * 0.29, pieceId: unit + '_' + action + '_' + heading, frame, death: action === 'death' });
+      units.push({id:wave+'-'+i, target:wall.id, gx:x+nx*distance, gy:y+ny*distance,
+        pieceId:types[(wave+i)%types.length]+'_'+action+'_'+heading,
+        frame:Math.floor((action==='death'?t-14100:t)/120), death:action==='death'});
     }
     return units;
   }
   function finish(s, t, complete, scale) {
     const p = s.session, ms = Math.max(0, t - p.phaseStartedAt), minutes = Math.floor(ms / (60000 * scale));
     battle(s, t, scale);
-    if (s.siege) s.siege.scrap += minutes;
     add(s, t, 'focusMin', minutes); add(s, t, 'cleared', Math.floor(ms / (20000 * scale))); add(s, t, 'scrap', minutes);
-    s.crew.forEach(c => { c.minutes += minutes; c.level = Math.floor(Math.sqrt(c.minutes / 30)) + (c.rank || 0); });
+    s.crew.forEach(c => { c.minutes += minutes; c.level = Math.floor(Math.sqrt(c.minutes / 30)); });
     add(s, t, complete ? 'sessions' : 'abandoned', 1);
     event(s, t, complete ? 'focus_end' : 'abandon', {id: p.id, minutes});
     if (complete) {
-      p.longBreak = s.totals.sessions % 4 === 0; if (p.longBreak) p.breakMin = 15;
+      p.longBreak = !p.exact && s.totals.sessions % 4 === 0;
+      if (p.longBreak) p.breakMin = 15;
+      p.power = null;
       p.phase = 'break'; p.phaseStartedAt = t; p.phaseEndsAt = t + p.breakMin * 60000 * scale;
     } else s.session = idle();
   }
@@ -109,27 +141,16 @@
     else if (method === 'POST' && path === '/api/session/start') {
       if (s.session.phase !== 'idle') fail(409, 'Session active');
       if (!Number.isInteger(body.focusMin) || body.focusMin < 1 || body.focusMin > 180 || !Number.isInteger(body.breakMin) || body.breakMin < 1 || body.breakMin > 60) fail(400, 'Invalid duration');
-      s.session = {id: id(), phase: 'focus', focusMin: body.focusMin, breakMin: body.breakMin, startedAt: now, phaseStartedAt: now, phaseEndsAt: now + body.focusMin * 60000 * scale, seed: Math.floor(Math.random() * 2147483647), wavesResolved: 0, longBreak: false};
+      s.session = {id: id(), phase: 'focus', focusMin: body.focusMin, breakMin: body.breakMin, startedAt: now, phaseStartedAt: now, phaseEndsAt: now + body.focusMin * 60000 * scale, seed: Math.floor(Math.random() * 2147483647), wavesResolved: 0, exact: body.exact === true, longBreak: false};
       event(s, now, 'focus_start', {id: s.session.id});
-    } else if (method === 'POST' && path === '/api/defence/repair') {
-      const town = defence(s);
-      const target = [...(town?.walls || []), ...(town?.gates || [])].find(w => w.id === body.id);
-      if (!target) fail(404, 'Wall or gate not found.');
-      const hp = s.siege.hp[target.id] ?? 1;
-      if (hp >= 1) fail(400, 'Already at full health.');
-      if (s.siege.scrap < 5) fail(400, 'Repair costs 5 scrap.');
-      s.siege.scrap -= 5;
-      s.siege.hp[target.id] = 1;
-    } else if (method === 'POST' && path === '/api/crew/upgrade') {
-      if (!defence(s)) fail(503, 'Crew upgrades are unavailable.');
-      const crew = s.crew.find(c => c.id === body.id);
-      if (!crew) fail(404, 'Crew member not found.');
-      if ((crew.rank || 0) >= MAX_RANK) fail(400, 'Maximum crew upgrade reached.');
-      const cost = upgradeCost(crew);
-      if (s.siege.scrap < cost) fail(400, 'Not enough scrap for this upgrade.');
-      s.siege.scrap -= cost;
-      crew.rank = (crew.rank || 0) + 1;
-      crew.level = (crew.level || 0) + 1;
+    } else if (method === 'POST' && path === '/api/session/power') {
+      if (s.session.phase !== 'break' || s.session.power) fail(409, 'A power-up can be chosen once per break.');
+      if (!POWERS.some(p => p.id === body.id)) fail(400, 'Unknown power-up.');
+      if (!defence(s)) fail(503, 'Town data is unavailable.');
+      s.session.power = body.id;
+      if (body.id === 'reinforce') {
+        s.siege.hp = {};
+      } else s.siege.powers[body.id] = (s.siege.powers[body.id] || 0) + 1;
     } else if (method === 'POST' && path === '/api/session/abandon') { if (s.session.phase === 'focus') finish(s, now, false, scale); }
     else if (method === 'POST' && path === '/api/session/skip-break') { if (s.session.phase === 'break') { event(s, now, 'break_end', {id: s.session.id}); s.session = idle(); } }
     else if (method === 'POST' && path === '/api/tasks') { s.tasks.push({id: id(), title: title(body.title), done: false, createdAt: now, doneAt: null, awarded: false}); }
@@ -144,7 +165,7 @@
           if (task.done) task.awarded = true;   // tasks stored before the flag existed
           // The +5 scrap, the tasksDone count and the crate are awarded once per task: un-tick/re-tick gives nothing.
           if (body.done && !task.done && !task.awarded) {
-            task.awarded = true; if (s.siege) s.siege.scrap += 5; add(s, now, 'tasksDone', 1); add(s, now, 'scrap', 5);
+            task.awarded = true; add(s, now, 'tasksDone', 1); add(s, now, 'scrap', 5);
             event(s, now, 'task_done', {id: task.id}); event(s, now, 'crate', {id: task.id});
           }
           task.done = body.done; task.doneAt = body.done ? task.doneAt || now : null;
@@ -153,7 +174,7 @@
     } else fail(404, 'Not found');
     return {...s, now, timeScale: scale};
   }
-  g.StudyRules = {initial, reconcile, run, date, waveUnits, upgradeCost, MAX_RANK};
+  g.StudyRules = {initial, reconcile, run, date, waveUnits, townFor, growth, POWERS};
   if (!g.window || !g.localStorage) return;
 
   /* ---------- browser client ----------
@@ -237,9 +258,8 @@
     },
     lock() { g.localStorage.removeItem(KEY); notify(); },
     getState: () => request('GET', '/api/state'),
-    startSession: (focusMin, breakMin) => request('POST', '/api/session/start', {focusMin, breakMin}),
-    repair: id => request('POST', '/api/defence/repair', {id}),
-    upgradeCrew: id => request('POST', '/api/crew/upgrade', {id}),
+    startSession: (focusMin, breakMin) => request('POST', '/api/session/start', {focusMin, breakMin, exact:true}),
+    choosePower: id => request('POST', '/api/session/power', {id}),
     abandon: () => request('POST', '/api/session/abandon'),
     skipBreak: () => request('POST', '/api/session/skip-break'),
     addTask: title => request('POST', '/api/tasks', {title}),

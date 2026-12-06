@@ -397,11 +397,6 @@
       // hover target over the whole segment
       const hx = Math.min(w.a[0], w.b[0]) - 0.35, hy = Math.min(w.a[1], w.b[1]) - 0.35;
       add('hit', `<rect class="mk-hit" data-id="${esc(w.id)}" x="${u(hx)}" y="${u(hy)}" width="${u(Math.abs(w.b[0] - w.a[0]) + 0.7)}" height="${u(Math.abs(w.b[1] - w.a[1]) + 0.7)}"><title>${esc(wallName(m, w) + ' · ' + pct(f))}</title></rect>`);
-      const mid = w.len / 2, bw = Math.min(1.9, w.len - 0.4);
-      if (bw > 0.6 && f < 1) {   // full health: no bar (the hover note still says 100%), so damage stands out
-        const bx = w.a[0] + ax * mid + nx * 1.25, by = w.a[1] + ay * mid + ny * 1.25;
-        add('bars', inkBar(bx - bw / 2, by - 0.17, bw, 0.34, f, seed));
-      }
       info[w.id] = { title: wallName(m, w), kind: 'Wall · ' + w.len + (w.len === 1 ? ' tile' : ' tiles'), frac: f, max: w.maxHp, text: f <= 0 ? 'Breached! The district behind it is overrun until it is repaired.' : f <= 0.5 ? 'Cracked and leaning. Worth a repair soon.' : '' };
     });
 
@@ -427,8 +422,6 @@
       else s += leaf(-0.42, 1.1) + `<path d="M${u(cx - 0.35)} ${u(cy - 0.35)}L${u(cx + 0.35)} ${u(cy + 0.35)}M${u(cx + 0.35)} ${u(cy - 0.35)}L${u(cx - 0.35)} ${u(cy + 0.35)}" stroke="${RED}" stroke-width="${u(0.12)}" stroke-linecap="round"/>`;
       s += `<title>${esc(name)}</title></g>`;
       add('gates', s);
-      const bw = 1.9, bx = cx + nx * 1.55, by = cy + ny * 1.55;
-      if (f < 1) add('bars', inkBar(bx - bw / 2, by - 0.19, bw, 0.38, f, seed));
       const dist = m.byId[g.district];
       const walls = m.walls.filter(w => w.district === g.district).map(w => `${wallName(m, w)}: ${pct(lv.hp(w.id))}`);
       info[g.id] = { title: name, kind: 'Gate' + (dist ? ' · ' + dist.name : ''), frac: f, max: g.maxHp, text: f <= 0 ? 'Broken open. The horde walks straight in.' : f <= 0.5 ? 'Splintered. Reinforce it between sessions.' : '', list: walls };
@@ -682,7 +675,7 @@
         ${weakest ? `<li><span>Weakest</span><b>${esc(weakest.n)} · ${pct(weakest.f)}</b></li>` : ''}
         <li><span>Breaches</span><b>${breaches ? breaches : 'none'}</b></li>
       </ul>
-      <p class="m-sample">Sample forecast. Real ones arrive with the siege.</p>`;
+      <p class="m-sample">Waves arrive while you focus.</p>`;
   }
 
   /* ------------------------------------------------------------------ the component */
@@ -713,11 +706,21 @@
 
   const ref = k => host && host.querySelector(`[data-ref="${k}"]`);
 
+  let mapZoom = 1;
+  function sizeMap() {
+    const svg = ref('sheet')?.querySelector('svg');
+    if (!svg || !cur) return;
+    const [x,y,w,h] = cur.box;
+    const width = w / mapZoom, height = h / mapZoom;
+    svg.setAttribute('viewBox', [x+(w-width)/2,y+(h-height)/2,width,height].join(' '));
+  }
+
   function render(force) {
     if (!host) return;
-    const town = window.STUDY_TOWN, st = getState ? getState() : null;
+    const st = getState ? getState() : null;
+    const town = (st?.totals && window.StudyRules?.townFor(st)) || window.STUDY_TOWN;
     const o = st && (st.siege || st.town), t = o ? JSON.stringify([o.hp, o.defences]) : '';
-    const key = (town ? 'T' : '-') + '|' + (window.STUDY_NAMES ? 'N' : '-') + '|' + (Study.hpbar ? 'H' : '-') + '|' + t;
+    const key = (town ? (town.bounds || ['full']).join(':') : '-') + '|' + (window.STUDY_NAMES ? 'N' : '-') + '|' + (Study.hpbar ? 'H' : '-') + '|' + t;
     if (!force && key === sig) return;
     sig = key;
     const sheet = ref('sheet');
@@ -733,6 +736,13 @@
     sheet.style.setProperty('--map-aspect', out.aspect.toFixed(4));
     sheet.innerHTML = out.svg;
     const svg = sheet.querySelector('svg');
+    const box = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    if (town.bounds) {
+      const [lo,hi] = town.bounds;
+      cur.box = [u(lo-2),u(lo-2),u(hi-lo+5),u(hi-lo+5)];
+    } else cur.box = box;
+    sheet.style.setProperty('--map-aspect', (cur.box[2] / cur.box[3]).toFixed(4));
+    sizeMap();
     adoptBars(svg);
     svg.querySelectorAll('.mk').forEach(g => g.setAttribute('aria-describedby', ref('note').id));
     ref('forecast').innerHTML = forecastHTML(m, lv);
@@ -807,6 +817,7 @@
   const api = {
     mount,
     setState() { render(false); },
+    zoomBy(step) { mapZoom = Math.max(.65, Math.min(3, mapZoom + step)); sizeMap(); },
     show(on) {
       if (!host) return;
       on = on !== false;

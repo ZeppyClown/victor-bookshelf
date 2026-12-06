@@ -6,8 +6,6 @@
   const Study = window.Study = window.Study || {};
   const ROOT = (document.currentScript && document.currentScript.src) ? new URL('..', document.currentScript.src).href : './';
   const reduced = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  const PRESETS = [15, 30, 45, 60];
-  const breakFor = m => (m >= 45 ? 10 : 5);
   const PREFS = 'study.desk.timer';
   const sgDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' });
   const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -68,15 +66,9 @@
       <p class="sr-only" aria-live="polite" data-ref="announce"></p>
 
       <form class="timer-setup" data-ref="setup" novalidate>
-        <fieldset class="presets">
-          <legend class="sr-only">Focus length</legend>
-          ${PRESETS.map(m => `<label class="preset"><input type="radio" name="preset" value="${m}"><span>${m}<small> min</small></span></label>`).join('')}
-          <label class="preset preset-custom"><input type="radio" name="preset" value="custom"><span>Custom</span></label>
-        </fieldset>
-        <div class="custom" data-ref="custom" hidden>
-          <label>Focus <input type="number" name="focus" min="1" max="180" step="1" inputmode="numeric" value="25" aria-describedby="custom-help"> min</label>
-          <label>Break <input type="number" name="break" min="1" max="60" step="1" inputmode="numeric" value="5" aria-describedby="custom-help"> min</label>
-          <p id="custom-help" class="small">Focus 1–180 min, break 1–60 min.</p>
+        <div class="custom">
+          <label>Total time <input type="number" name="total" min="2" max="240" step="1" inputmode="numeric" value="20"> min</label>
+          <label>Break included <input type="number" name="break" min="1" max="60" step="1" inputmode="numeric" value="5"> min</label>
         </div>
         <p class="hint" data-ref="hint"></p>
         <button type="submit" class="btn btn-primary btn-wide" data-ref="startBtn">Start focus</button>
@@ -93,6 +85,7 @@
         </div>
       </div>
       <div class="timer-actions" data-ref="breakBox" hidden>
+        <div data-ref="powers" class="break-powers"></div>
         <button type="button" class="btn" data-ref="skipBtn">Skip break</button>
       </div>
       <p class="note" data-ref="timerNote"></p>
@@ -123,16 +116,12 @@
         <div class="stat"><dt><i class="ico ico-heart" aria-hidden="true"></i>Stopped early</dt><dd data-ref="rAbandoned">0</dd></div>
         <div class="stat"><dt><i class="ico ico-star" aria-hidden="true"></i>Tasks done</dt><dd data-ref="rTasks">0</dd></div>
         <div class="stat"><dt><i class="ico ico-gear" aria-hidden="true"></i><span class="sr-only">Enemies </span>Cleared</dt><dd data-ref="rCleared">0</dd></div>
-        <div class="stat"><dt><i class="ico ico-coin" aria-hidden="true"></i>Scrap</dt><dd data-ref="rScrap">0</dd></div>
       </dl>
       <p class="alltime" data-ref="allTime"></p>
     </section>
   </div>
 
-  <section class="card paper crew" aria-labelledby="crew-h">
-    <h2 id="crew-h" class="card-title">Crew</h2>
-    <ul class="crew-list" data-ref="crewList"></ul>
-  </section>`;
+`;
 
   /* ------------------------------------------------------------------ desk */
   function mount(root, api, opts) {
@@ -151,36 +140,23 @@
     const serverNow = () => Date.now() + offset;
 
     /* ---------- prefs ---------- */
-    let prefs = { preset: '15', focus: 25, brk: 5 };
-    try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS)) || {}); } catch (e) { /* ignore */ }
-    const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* ignore */ } };
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch {}
     const setup = $.setup;
-    const radio = setup.querySelector(`input[name=preset][value="${prefs.preset}"]`) || setup.querySelector('input[name=preset][value="15"]');
-    radio.checked = true;
-    setup.elements.focus.value = prefs.focus;
-    setup.elements.break.value = prefs.brk;
-
+    setup.elements.total.value = prefs.total || 20;
+    setup.elements.break.value = prefs.brk || 5;
     function chosen() {
-      const p = setup.querySelector('input[name=preset]:checked').value;
-      if (p !== 'custom') { const m = Number(p); return { focusMin: m, breakMin: breakFor(m), custom: false, ok: true }; }
-      const f = clampInt(setup.elements.focus.value, 1, 180), b = clampInt(setup.elements.break.value, 1, 60);
-      const fRaw = Number(setup.elements.focus.value), bRaw = Number(setup.elements.break.value);
-      const okF = Number.isInteger(fRaw) && fRaw >= 1 && fRaw <= 180, okB = Number.isInteger(bRaw) && bRaw >= 1 && bRaw <= 60;
-      return { focusMin: f || 25, breakMin: b || 5, custom: true, ok: okF && okB, okF, okB };
+      const total = Number(setup.elements.total.value), breakMin = Number(setup.elements.break.value);
+      const focusMin = total - breakMin;
+      return {focusMin, breakMin, ok: Number.isInteger(total) && Number.isInteger(breakMin) &&
+        focusMin >= 1 && focusMin <= 180 && breakMin >= 1 && breakMin <= 60};
     }
-    function longBreakNext() { return state && state.totals && (state.totals.sessions % 4) === 3; }
     function updateSetup(save) {
       const c = chosen();
-      $.custom.hidden = !c.custom;
-      setup.elements.focus.setAttribute('aria-invalid', c.custom && !c.okF ? 'true' : 'false');
-      setup.elements.break.setAttribute('aria-invalid', c.custom && !c.okB ? 'true' : 'false');
-      if (c.custom && !c.ok) $.hint.textContent = 'Pick whole minutes: focus 1–180, break 1–60.';
-      else if (longBreakNext()) $.hint.textContent = `${c.focusMin} min of focus, then a long 15-minute break (every 4th session).`;
-      else $.hint.textContent = `${c.focusMin} min of focus, then a ${c.breakMin}-minute break.`;
-      $.startBtn.disabled = busy || locked || (c.custom && !c.ok);
+      $.hint.textContent = c.ok ? `${c.focusMin} min focus + ${c.breakMin} min break.` : 'Enter 1–180 focus minutes and 1–60 break minutes.';
+      $.startBtn.disabled = busy || locked || !c.ok;
       if (save === true) {
-        prefs = { preset: setup.querySelector('input[name=preset]:checked').value, focus: setup.elements.focus.value, brk: setup.elements.break.value };
-        savePrefs();
+        try { localStorage.setItem(PREFS, JSON.stringify({total:setup.elements.total.value,brk:setup.elements.break.value})); } catch {}
       }
       if (!state || state.session.phase === 'idle') tick(true);
     }
@@ -223,7 +199,7 @@
       [$.abandonBtn, $.stopBtn, $.keepBtn, $.skipBtn].forEach(b => { b.disabled = busy || locked; });
       updateStartBtn();
     }
-    function updateStartBtn() { const c = chosen(); $.startBtn.disabled = busy || locked || (c.custom && !c.ok); }
+    function updateStartBtn() { const c = chosen(); $.startBtn.disabled = busy || locked || !c.ok; }
 
     /* ---------- access: unlocked / watching (read-only) ----------
        Server mode with a password on the server: the desk is read-only ("watching") until it is unlocked once; the
@@ -351,7 +327,7 @@
       updateSetup();
       renderTasks();
       renderReport();
-      renderCrew();
+      renderPowers();
       renderChip();
       applyAccess();
       tick(true);
@@ -587,37 +563,27 @@
       $.sticker.hidden = !(d.sessions > 0 || d.tasksDone > 0);
       $.rTasks.textContent = n(d.tasksDone);
       $.rCleared.textContent = n(d.cleared);
-      $.rScrap.textContent = n(d.scrap);
-      $.allTime.textContent = `All time · ${n(t.focusMin)} min · ${plural(t.sessions, 'session')} · ${plural(t.tasksDone, 'task')} · ${n(t.cleared)} cleared · ${n(t.scrap)} scrap`;
+      $.allTime.textContent = `All time · ${n(t.focusMin)} min · ${plural(t.sessions, 'session')} · ${plural(t.tasksDone, 'task')} · ${n(t.cleared)} cleared`;
     }
 
-    /* ---------- crew ---------- */
-    const crewEls = new Map();
-    function renderCrew() {
-      const crew = state.crew || [], today = (state.today && state.today.focusMin) || 0;
-      crew.forEach((c, i) => {
-        let li = crewEls.get(c.id);
-        if (!li) {
-          li = document.createElement('li');
-          li.className = 'crew-member';
-          li.dataset.crew = c.id;   // matches the coloured name tag under the bot in the window
-          li.innerHTML = `<span class="portrait"><img alt="" width="64" height="64" decoding="async"><span class="portrait-initial" aria-hidden="true"></span></span>
-            <span class="crew-text"><span class="crew-name"></span><span class="crew-class"></span><span class="crew-meta"><span class="crew-level"></span><span class="crew-today"></span></span></span>`;
-          const img = li.querySelector('img');
-          img.addEventListener('error', () => li.classList.add('no-portrait'));
-          img.addEventListener('load', () => li.classList.remove('no-portrait'));
-          li.classList.add('no-portrait');
-          img.src = new URL(c.portrait || `assets/portraits/${c.id}.png`, ROOT).href;
-          crewEls.set(c.id, li);
-        }
-        if ($.crewList.children[i] !== li) $.crewList.insertBefore(li, $.crewList.children[i] || null);
-        li.querySelector('.portrait-initial').textContent = (c.name || c.id || '?').charAt(0).toUpperCase();
-        li.querySelector('.crew-name').textContent = c.name || c.id;
-        li.querySelector('.crew-class').textContent = c.cls ? c.cls.charAt(0).toUpperCase() + c.cls.slice(1) : '';
-        li.querySelector('.crew-level').textContent = `Lv ${n(c.level)}`;
-        li.querySelector('.crew-today').textContent = `${n(today)} min today`;
-        li.setAttribute('aria-label', `${c.name}, ${c.cls}, level ${c.level}, ${today} minutes on duty today`);
-      });
+    function renderPowers() {
+      const session = state.session;
+      $.powers.replaceChildren();
+      if (session.phase !== 'break') return;
+      const title = document.createElement('p');
+      title.textContent = session.power ? 'Power-up chosen' : 'Choose a break power-up';
+      $.powers.append(title);
+      for (const power of window.StudyRules?.POWERS || []) {
+        if (session.power && session.power !== power.id) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-small';
+        button.textContent = power.name;
+        button.title = power.description;
+        button.disabled = locked || busy || !!session.power;
+        button.onclick = () => call(api.choosePower(power.id), $.timerNote, 'This power-up is no longer available.').finally(renderPowers);
+        $.powers.append(button);
+      }
     }
 
     /* ---------- loop ---------- */
