@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Victor — Filmography</title>
+<title>Victor’s Bookshelf</title>
 <style>
 @font-face {
   font-family: 'Newsreader';
@@ -293,7 +293,7 @@ body.modal .cursor{visibility:hidden!important}
 
 <header class="top">
   <a class="box lbl back" href="#">Back</a>
-  <div class="logo"><span class="en">VICTOR</span></div>
+  <div class="logo"><span class="en">VICTOR’S BOOKSHELF</span></div>
   <span class="lbl career">Career 1958–1989</span>
 </header>
 
@@ -307,7 +307,7 @@ body.modal .cursor{visibility:hidden!important}
 </nav>
 
 <div class="case"></div>
-<section class="shelf" aria-label="Filmography shelf"><div class="stage"></div></section>
+<section class="shelf" aria-label="Victor’s bookshelf"><div class="stage"></div></section>
 
 <button class="play" aria-label="Open film"><svg viewBox="0 0 12 12"><path d="M1 0 L12 6 L1 12 Z" fill="currentColor"/></svg></button>
 
@@ -760,7 +760,9 @@ function openBook(){
   $('.pmeta').textContent=`${f.y} / ${f.g} / ${f.len||(f.m?f.m+' min':'Book')}`;
   $('.pcred').innerHTML=f.art===f.id?esc(f.cr)+(f.pub&&!f.cr.includes(f.pub)?' Published by '+esc(f.pub)+'.':''):f.cr||'Written and directed by Victor.';
   $('.watch').textContent=(f.cta||'Watch the film').split(' / ')[0];bookFilm=f;
-  $('.cvin>.lbl').textContent=f.by||'A film by Victor';$('.cvin-logo').style.display=f.by?'none':'';pms[0].style.display='none';
+  $('.cvin>.lbl').textContent=f.by||'A film by Victor';
+  $('.cvin-logo').textContent=f.art===f.id?'Victor’s Bookshelf':'Victor';
+  pms[0].style.display='none';
   $('.psyn').textContent=f.syn;
   $('.cvin-kj').textContent=f.y;
   plines.forEach(el=>el.getAnimations().forEach(a=>a.cancel()));
