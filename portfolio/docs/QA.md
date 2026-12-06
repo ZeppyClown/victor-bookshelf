@@ -40,3 +40,9 @@ Cold-cache Chrome loaded the site with 75 ms latency and a 200,000 B/s download 
 - Matched all 18 titles and years against the deployed shelf and its book data endpoint. The 12 films marked hidden on the shelf are included in the town. The project keeps the source links as supplied. [Film and building inventory](FILMS.md)
 - Mekai Games is credited. The assets folder contains one packed atlas, its manifests, and two local fonts with licences. The kit ZIP and loose kit files are absent. [Asset credits](../CREDITS.md)
 - The GitHub Pages path is `/leon-vasari-shelf/portfolio/`. The release check still requires the JavaScript budget, real-device verification, and confirmation of the individual entry destinations. The owner decisions are the flagship, the hidden films and books, and the town name.
+
+## Traffic update
+
+Chrome simulation covered a complete airship circuit and both tram directions. All four airship facings and all four propeller frames appeared. The tram followed the centre of the 32-tile track and paused at the station and both termini. All nine pedestrians animated across three coat colours. Reduced motion held traffic still. The town validator passed 25/25.
+
+The updated atlas is 2048×1623. A throttled Chrome run measured 58–60 fps on desktop and 60 fps with phone emulation during panning, with 130 and 58 initial image draws respectively. The updated first load was approximately 498 KB. This run used browser emulation for the phone.

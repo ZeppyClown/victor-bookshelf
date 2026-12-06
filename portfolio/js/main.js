@@ -5,6 +5,7 @@
   'use strict';
   const Town = window.Town = window.Town || {};
   const TICK_MS = 120;
+  const TRAFFIC_TICK_MS = 40;
   const $ = sel => document.querySelector(sel);
 
   const computeDpr = lite => Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2);
@@ -87,7 +88,7 @@
     window.addEventListener('orientationchange', onResize);
 
     // rAF loop: redraw only when dirty (camera moved, animation tick, state change).
-    let last = performance.now(), lastTick = last, fpsT = last, frames = 0, lastSel = state.selected;
+    let last = performance.now(), lastTick = last, lastTraffic = last, fpsT = last, frames = 0, lastSel = state.selected;
     function frame(t) {
       requestAnimationFrame(frame); // first, so an exception below cannot stop the loop
       const dt = Math.min(100, t - last); last = t; state.now = t;
@@ -95,8 +96,11 @@
       if (moved) state.dirty = true;
       if (t - lastTick >= TICK_MS) {
         lastTick = t - ((t - lastTick) % TICK_MS);
-        if (Town.fx && Town.fx.tick) guard('fx.tick', () => { if (Town.fx.tick(t)) state.dirty = true; });
         if (!state.reducedMotion && renderer.animationChanged(t)) state.dirty = true;
+      }
+      if (Town.fx && Town.fx.tick && t - lastTraffic >= TRAFFIC_TICK_MS) {
+        lastTraffic = t - ((t - lastTraffic) % TRAFFIC_TICK_MS);
+        guard('fx.tick', () => { if (Town.fx.tick(lastTraffic)) state.dirty = true; });
       }
       if (state.dirty) {
         state.dirty = false; state.overlayDirty = true;

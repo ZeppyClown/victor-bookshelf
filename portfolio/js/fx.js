@@ -2,27 +2,59 @@
   'use strict';
   var Town = window.Town = window.Town || {}, state, enabled = true, last = null;
   var particles, emitters, lamps, beam, movers, elapsed, puff, wedge;
-  // If over budget cut smoke count first, then airship shadow, then tram.
+  const DIRECTIONS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
   function route(points, loop) {
     var lengths = [], total = 0, i, a, b, n = points.length;
     for (i = 0; i < (loop ? n : n - 1); i++) {
       a = points[i]; b = points[(i + 1) % n];
       total += Math.hypot(b[0] - a[0], b[1] - a[1]); lengths.push(total);
     }
-    return { points: points, lengths: lengths, total: total, loop: loop };
+    return { points, lengths, total };
   }
   function place(obj, path, distance) {
     var i = 0, start, length, a, b, t;
-    if (!path.total) return;
+    if (!path.total) {
+      [obj.gx, obj.gy] = path.points[0];
+      return 'se';
+    }
     distance = Math.max(0, Math.min(path.total, distance));
-    while (i < path.lengths.length - 1 && distance > path.lengths[i]) i++;
+    while (i < path.lengths.length - 1 && distance >= path.lengths[i]) i++;
     start = i ? path.lengths[i - 1] : 0; length = path.lengths[i] - start;
     a = path.points[i]; b = path.points[(i + 1) % path.points.length]; t = length ? (distance - start) / length : 0;
     obj.gx = a[0] + (b[0] - a[0]) * t; obj.gy = a[1] + (b[1] - a[1]) * t;
+    const x = b[0] - a[0], y = b[1] - a[1];
+    return DIRECTIONS[(Math.round(Math.atan2((x + y) / 2, x - y) / (Math.PI / 4)) + 8) % 8];
+  }
+
+  function move(mover, time) {
+    const {obj, path, data, type, dwell = 0} = mover;
+    const speed = data.speed || (type === 'airship' ? .3 : 1);
+    const seconds = time / 1000 + (data.phase || 0);
+    const cycle = path.total / speed + path.lengths.length * dwell;
+    let remaining = cycle ? seconds % cycle : 0;
+    let start = 0;
+    for (const end of path.lengths) {
+      const leg = (end - start) / speed;
+      if (remaining < dwell + leg) break;
+      remaining -= dwell + leg;
+      start = end;
+    }
+    const direction = place(obj, path, start + Math.max(0, remaining - dwell) * speed);
+    obj.moving = path.total > 0 && remaining >= dwell;
+    if (type === 'airship') {
+      obj.pieceId = data.pieceIds?.[direction] || data.pieceId;
+      obj.heightPx = (data.altitudePx || 0) + Math.sin(time / 1400) * 4;
+    } else {
+      // Street routes name tiles; their centre is half a tile in from each edge.
+      obj.gx += .5;
+      obj.gy += .5;
+      obj.pieceId = type === 'tram' ? data.pieceIds[direction === 'nw' ? 'sw' : 'ne'] : data.pieceIdPrefix + direction;
+    }
+    obj.frame = obj.moving && state.atlas.frameAt ? state.atlas.frameAt(state.atlas.get(obj.pieceId), Math.floor(time / 120) * 120 + (data.phase || 0) * 1000) : 0;
   }
   function init(s) {
     state = s; enabled = true; last = null; elapsed = 0; emitters = []; lamps = []; movers = []; beam = null;
-    var scene = s.scene, data = scene.data || {}, atlas = s.atlas, sprites = atlas.manifest.sprites, d, c, obj, p;
+    var scene = s.scene, data = scene.data || {}, atlas = s.atlas, sprites = atlas.manifest.sprites, d, c, obj;
     scene.vehicles = []; scene.walkers = [];
     particles = Array.from({length: s.lite ? 30 : 60}, function () { return {life: 0, x: 0, y: 0, h: 0, age: 0}; });
     (scene.drawables || []).forEach(function (item) {
@@ -35,19 +67,26 @@
         c = sprite.chimneys[0]; emitters.push({gx: gx, gy: gy, dx: c.x - sprite.anchorX, h: sprite.anchorY - c.y});
       }
     });
-    if (data.tramLine && data.tramLine.path && data.tramLine.path.length > 1) {
-      d = data.tramLine; p = route(d.path, false); obj = {id: 'tram', pieceId: d.pieceIds.ne, gx: d.path[0][0], gy: d.path[0][1], heightPx: 0, frame: 0, shadow: false};
-      scene.vehicles.push(obj); movers.push({type: 'tram', obj: obj, path: p, data: d});
+    if (data.tramLine?.path?.length > 1) {
+      d = data.tramLine;
+      obj = {id: 'tram', heightPx: 0};
+      scene.vehicles.push(obj);
+      const returnStops = d.path.slice(1, -1).reverse();
+      movers.push({type: 'tram', obj, path: route(d.path.concat(returnStops), true), data: d, dwell: 1.1});
     }
-    if (data.airship && data.airship.loop && data.airship.loop.length > 1) {
-      d = data.airship; p = route(d.loop, true); obj = {id: 'airship', pieceId: d.pieceId, gx: d.loop[0][0], gy: d.loop[0][1], heightPx: d.altitudePx || 0, frame: 0, shadow: true};
-      scene.vehicles.push(obj); movers.push({type: 'airship', obj: obj, path: p, data: d});
+    if (data.airship?.loop?.length > 1) {
+      d = data.airship;
+      obj = {id: 'airship', shadow: true};
+      scene.vehicles.push(obj);
+      movers.push({type: 'airship', obj, path: route(d.loop, true), data: d});
     }
-    (data.walkers || []).forEach(function (w) {
-      if (!w.waypoints || w.waypoints.length < 2) return;
-      var o = {id: w.id, pieceId: w.pieceIdPrefix + 's', gx: w.waypoints[0][0], gy: w.waypoints[0][1], heightPx: 0, frame: 0};
-      scene.walkers.push(o); movers.push({type: 'walker', obj: o, path: route(w.waypoints, true), data: w});
-    });
+    for (const walker of data.walkers || []) {
+      if (!walker.waypoints || walker.waypoints.length < 2) continue;
+      const obj = {id: walker.id, heightPx: 0};
+      scene.walkers.push(obj);
+      movers.push({type: 'walker', obj, path: route(walker.waypoints, true), data: walker, dwell: .6});
+    }
+    for (const mover of movers) move(mover, 0);
     puff = document.createElement('canvas'); puff.width = puff.height = 20; c = puff.getContext('2d'); c.fillStyle = 'rgba(205,195,176,.35)'; c.beginPath(); c.arc(10, 10, 7, 0, Math.PI * 2); c.fill();
     wedge = document.createElement('canvas'); wedge.width = 100; wedge.height = 100; c = wedge.getContext('2d'); c.fillStyle = 'rgba(255,223,143,.15)'; c.beginPath(); c.moveTo(50, 50); c.lineTo(99, 35); c.lineTo(99, 65); c.closePath(); c.fill();
   }
@@ -56,29 +95,10 @@
     if (last === null) { last = now; return false; }
     var dt = Math.max(0, Math.min(500, now - last)); last = now; if (!dt) return false; elapsed += dt;
     var changed = beam && Math.floor(elapsed / 600) !== Math.floor((elapsed - dt) / 600)
-      && visible(beam.gx, beam.gy, beam.h, 50), i, m, o, d, t, index;
-    for (i = 0; i < movers.length; i++) {
-      m = movers[i]; o = m.obj; d = m.data;
-      if (!m.path.total) continue;
-      const previous = {...o};
-      if (m.type === 'tram') {
-        t = m.path.total / (d.speed || 2) * 1000; var cycle = 2 * t + 4000, phase = elapsed % cycle, dist;
-        if (phase < 2000) dist = 0; else if (phase < 2000 + t) dist = (phase - 2000) / t * m.path.total; else if (phase < 4000 + t) dist = m.path.total; else dist = (1 - (phase - 4000 - t) / t) * m.path.total;
-        place(o, m.path, dist); o.pieceId = phase < 2000 + t ? d.pieceIds.ne : d.pieceIds.sw;
-      } else if (m.type === 'airship') {
-        place(o, m.path, elapsed / 1000 * (d.speed || 0.3) % m.path.total); o.heightPx = (d.altitudePx || 0) + Math.sin(elapsed / 1400) * 4;
-        if (state.atlas.frameAt) o.frame = state.atlas.frameAt(state.atlas.get(o.pieceId), elapsed);
-      } else {
-        // A short dwell at every waypoint, followed by a constant-speed segment.
-        var remaining = elapsed / 1000, speed = d.speed || 1, j, seg, duration, total = m.path.total / speed + m.path.lengths.length * 0.6;
-        remaining %= total; index = 0;
-        for (j = 0; j < m.path.lengths.length; j++) { seg = m.path.lengths[j] - (j ? m.path.lengths[j - 1] : 0); duration = 0.6 + seg / speed; if (remaining < duration) { index = j; break; } remaining -= duration; }
-        var base = index ? m.path.lengths[index - 1] : 0; place(o, m.path, base + Math.max(0, remaining - 0.6) * speed);
-        // Grid +x projects SE and +y SW; derive screen-space compass direction.
-        var a = m.path.points[index], b = m.path.points[(index + 1) % m.path.points.length], dx = (b[0] - a[0]) - (b[1] - a[1]), dy = (b[0] - a[0] + b[1] - a[1]) / 2;
-        var dirs = ['e','se','s','sw','w','nw','n','ne']; o.pieceId = d.pieceIdPrefix + dirs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
-        var sprite = state.atlas.get(o.pieceId); o.frame = remaining < 0.6 ? 0 : (Math.floor(elapsed / 120) % ((sprite && sprite.frames) || 1));
-      }
+      && visible(beam.gx, beam.gy, beam.h, 50);
+    for (const mover of movers) {
+      const o = mover.obj, previous = {...o};
+      move(mover, elapsed);
       if (o.gx !== previous.gx || o.gy !== previous.gy || o.heightPx !== previous.heightPx ||
           o.pieceId !== previous.pieceId || o.frame !== previous.frame) {
         changed = changed || moverVisible(o) || moverVisible(previous);
@@ -91,11 +111,17 @@
       particle.life -= dt;
       changed = changed || (particle.life > 0 && smokeVisible(particle));
     }
-    for (const emitter of emitters) {
+    const tram = state.scene.vehicles.find(vehicle => vehicle.id === 'tram');
+    const chimneyPuff = Math.floor(elapsed / 120) !== Math.floor((elapsed - dt) / 120);
+    const tramPuff = tram?.moving && Math.floor(elapsed / 240) !== Math.floor((elapsed - dt) / 240);
+    const sources = chimneyPuff ? emitters : [];
+    const exhaust = tramPuff ? [{gx: tram.gx, gy: tram.gy, h: 48, dx: -12, life: 850}, ...sources] : sources;
+    for (const emitter of exhaust) {
       const particle = particles.find(p => p.life <= 0);
       if (!particle) break;
       const {gx: x, gy: y, h, dx} = emitter;
-      Object.assign(particle, {x, y, h, dx, age: 0, life: 2400});
+      const lifetime = emitter.life || 2400;
+      Object.assign(particle, {x, y, h, dx, age: 0, life: lifetime, lifetime});
       changed = changed || smokeVisible(particle);
     }
     return !!changed;
@@ -121,7 +147,7 @@
   function draw(ctx, view) {
     if (!state) return;
     var i, p, at, scale = view.scale;
-    for (i = 0; i < particles.length; i++) { p = particles[i]; if (p.life <= 0 || !smokeVisible(p)) continue; at = view.project(p.x, p.y, p.h + p.age * 0.012); ctx.globalAlpha = Math.max(0, p.life / 2400); ctx.drawImage(puff, at.x + p.dx * scale - 10 * scale, at.y - 10 * scale, 20 * scale, 20 * scale); }
+    for (i = 0; i < particles.length; i++) { p = particles[i]; if (p.life <= 0 || !smokeVisible(p)) continue; at = view.project(p.x, p.y, p.h + p.age * 0.012); ctx.globalAlpha = Math.max(0, p.life / p.lifetime); ctx.drawImage(puff, at.x + p.dx * scale - 10 * scale, at.y - 10 * scale, 20 * scale, 20 * scale); }
     ctx.globalAlpha = 1;
     if (beam && visible(beam.gx, beam.gy, beam.h, 50)) { at = view.project(beam.gx, beam.gy, beam.h); ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(Math.floor(elapsed / 600) % 8 * Math.PI / 4); ctx.drawImage(wedge, -50 * scale, -50 * scale, 100 * scale, 100 * scale); ctx.restore(); }
   }

@@ -18,7 +18,7 @@ Conventions (CONTRACTS §2/§3):
     is shipped as `fx_smoke`.
 """
 import argparse, hashlib, importlib.util, json, os, sys
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -120,17 +120,32 @@ def pavement_tiles(kit):
 def rail_tiles(kit):
     """Straight kit rails for runs and ends; corners/tees/crossing assembled per quadrant from the two straights
     on kit cobbles."""
+    straights = {}
+    for axis, slope in ((N, -1), (E, 1)):
+        piece = RAIL_AXIS[axis]
+        original = tile(kit, piece)
+        track = original.copy()
+        draw = ImageDraw.Draw(track)
+        for x in (24, 40):
+            y = 16 + slope * (x - 32) // 2
+            draw.line((x - 11, y + slope * 5, x + 11, y - slope * 5),
+                      fill=(62, 43, 35, 255), width=3)
+        for y in range(track.height):
+            for x in range(track.width):
+                if original.getpixel((x, y)) == (142, 152, 173, 255):
+                    track.putpixel((x, y), (203, 213, 224, 255))
+        straights[piece] = track
     res = {}
     for m in range(16):
         if m in (5, 1, 4):
-            res[m] = (tile(kit, 'rail_1010'), ['rail_1010'])
+            res[m] = (straights[RAIL_AXIS[N]], [RAIL_AXIS[N]])
         elif m in (10, 2, 8, 0):
-            res[m] = (tile(kit, 'rail_0101'), ['rail_0101'])
+            res[m] = (straights[RAIL_AXIS[E]], [RAIL_AXIS[E]])
         else:
             parts, used = {}, []
             for side in (N, E, S, W):
                 piece = RAIL_AXIS[side] if m & side else 'st_cobble'
-                parts[side] = tile(kit, piece)
+                parts[side] = straights[piece] if piece in straights else tile(kit, piece)
                 if piece not in used:
                     used.append(piece)
             res[m] = (compose_tile(parts), used)
@@ -213,6 +228,20 @@ def kit_sprites(kit):
     out['veh_airship'] = dict(frames=kit.frames('air_cargo_se'), anchor=(192, 368), frameMs=p['ms'], tags=list(p['tags']) + ['vehicle'],
                               source='kit', kitPiece='air_cargo_se',
                               note='anchor = the kit ground point under the ship; the town lifts it by altitudePx')
+    # The kit has front and rear views of the same scout. Mirror each for the opposite screen diagonal.
+    for facing, mirrored in (('se', 'sw'), ('nw', 'ne')):
+        piece = 'air_scout_' + facing
+        frames = kit.frames(piece)
+        bounds = K.trim(frames)
+        anchor = ((bounds[0] + bounds[2]) // 2, bounds[3] + 8)
+        for direction in (facing, mirrored):
+            views = frames if direction == facing else [ImageOps.mirror(f) for f in frames]
+            ax = anchor[0] if direction == facing else frames[0].width - 1 - anchor[0]
+            out['veh_airship_' + direction] = dict(
+                frames=[f.resize((f.width * 2, f.height * 2), Image.Resampling.NEAREST) for f in views],
+                anchor=(ax * 2, anchor[1] * 2), frameMs=kit.cat[piece]['ms'],
+                tags=['flyer', 'vehicle'], source='kit', kitPiece=piece,
+                note='Scout gasbag enlarged twofold, mirrored where needed for the travel direction')
     sh = kit.frame('air_shadow_small_x'); bb = sh.getbbox()
     out['veh_airship_shadow'] = dict(frames=[sh], anchor=((bb[0] + bb[2]) // 2, (bb[1] + bb[3]) // 2), tags=['shadow'],
                                      source='kit', kitPiece='air_shadow_small_x', note='anchor = centre of the shadow ellipse')
@@ -221,6 +250,20 @@ def kit_sprites(kit):
     for d, frames in dirs.items():
         out['auto_newsboy_' + d] = dict(frames=frames, anchor=pivot, frameMs=ms, tags=['automaton', 'walk', 'npc'],
                                         source='kit', kitPiece='Newsboy walk_%s (1x, with shadow)' % d.upper())
+    for coat, colours in {
+        'copper': ((180, 100, 60, 255), (108, 52, 40, 255)),
+        'blue': ((72, 101, 153, 255), (39, 56, 99, 255)),
+    }.items():
+        palette = dict(zip(((47, 106, 82, 255), (30, 68, 56, 255)), colours))
+        for direction, frames in dirs.items():
+            recoloured = []
+            for frame in frames:
+                variant = frame.copy()
+                variant.putdata([palette.get(pixel, pixel) for pixel in frame.getdata()])
+                recoloured.append(variant)
+            out[f'auto_{coat}_{direction}'] = dict(
+                frames=recoloured, anchor=pivot, frameMs=ms, tags=['automaton', 'walk', 'npc'],
+                source='kit', kitPiece=f'Newsboy walk_{direction.upper()} ({coat} coat, with shadow)')
     out['fx_smoke'] = kit_smoke(kit)
     return out
 
@@ -324,7 +367,10 @@ def main():
     prepare_all(sprites)
     atlas = pack(sprites)
     os.makedirs(args.out, exist_ok=True)
-    atlas.save(os.path.join(args.out, 'town-1.png'), optimize=True)
+    atlas_path = os.path.join(args.out, 'town-1.png')
+    atlas.save(atlas_path, optimize=True)
+    with open(atlas_path, 'rb') as image:
+        atlas_version = hashlib.sha256(image.read()).hexdigest()[:12]
 
     out = {}
     for sid in order:
@@ -340,7 +386,7 @@ def main():
         if s.get('kitParts'):
             e['kitParts'] = s['kitParts']
         out[sid] = e
-    manifest = {'atlas': 'town-1.png', 'tileW': 64, 'tileH': 32,
+    manifest = {'atlas': 'town-1.png?v=' + atlas_version, 'tileW': 64, 'tileH': 32,
                 'kit': {'name': 'Steampunk City Kit (FREE) by MEKAI GAMES', 'version': '1.1', 'zipSha256': KIT_ZIP_SHA256,
                         'url': 'https://mekai-games.itch.io/steampunk-city-kit'},
                 'sprites': out,

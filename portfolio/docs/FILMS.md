@@ -46,8 +46,7 @@ building has a door that opens on hover.
 - 32×32. Central square (plaza) in the middle with the clock tower on its north side, benches and stalls around it, central avenue x=16
   running north–south toward the station; three east–west streets (y=4, 10, 16) feed the building rows and a fourth (y=26) serves the station;
   edge streets x=2 and x=25 close the loop.
-- **Sky dock on the first street, station at the south edge**; tram rail along y=28 (x 0–31, `tramLine`), airship loop around the town at altitude 150 px,
-  one Newsboy walking the loop of streets y=10 / x=25 / y=16 / x=2.
+- **Sky dock on the first street, station at the south edge**; tram rail along y=28 (x 0–31), with a stop beside the station at x=17. The airship loops overhead at altitude 150 px, and nine pedestrians in three coat colours follow staggered routes on the pavement.
 - Park corners and an east park (x 27–30) with trees, hedges, benches and a stall; lamps along every street. 105 props, 174 pavement tiles, 32 rail tiles.
 - Doors all face south (+y, screen lower-left); each door tile is a pavement tile directly below the building's footprint.
 

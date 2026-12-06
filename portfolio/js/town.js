@@ -148,7 +148,10 @@
         if (!tiles.rail[key(t[0], t[1])]) err('tramLine tile ' + t + ' is not on a rail street');
       });
     }
-    if (data.airship) piece(data.airship.pieceId, 'airship');
+    if (data.airship) {
+      piece(data.airship.pieceId, 'airship');
+      Object.values(data.airship.pieceIds || {}).forEach(id => piece(id, 'airship heading'));
+    }
     arr(data.walkers).forEach(function (w, i) {
       if (!w) return;
       var what = 'walker "' + (w.id || i) + '"';
@@ -156,7 +159,8 @@
         var missing = DIRS.filter(function (d) { return !sprites[w.pieceIdPrefix + d]; });
         if (missing.length) err(what + ': no sprite for ' + missing.map(function (d) { return w.pieceIdPrefix + d; }).join(', '));
       }
-      expandPath(w.waypoints, function (m) { err(what + ': ' + m); }).forEach(function (t) {
+      var waypoints = arr(w.waypoints);
+      expandPath(waypoints.concat(waypoints.slice(0, 1)), function (m) { err(what + ': ' + m); }).forEach(function (t) {
         if (!tiles.pavement[key(t[0], t[1])]) err(what + ' path tile ' + t + ' is not on pavement');
       });
     });

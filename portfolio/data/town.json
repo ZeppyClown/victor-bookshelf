@@ -1321,11 +1321,15 @@
  "tramLine": {
   "path": [
    [
-    0,
+    1,
     28
    ],
    [
-    31,
+    17,
+    28
+   ],
+   [
+    30,
     28
    ]
   ],
@@ -1333,10 +1337,11 @@
    "ne": "veh_tram_ne",
    "sw": "veh_tram_sw"
   },
-  "speed": 1.5
+  "speed": 2.4,
+  "phase": 6.2
  },
  "airship": {
-  "pieceId": "veh_airship",
+  "pieceId": "veh_airship_se",
   "loop": [
    [
     5,
@@ -1355,8 +1360,14 @@
     20
    ]
   ],
-  "speed": 0.7,
-  "altitudePx": 150
+  "speed": 1,
+  "altitudePx": 150,
+  "pieceIds": {
+   "se": "veh_airship_se",
+   "sw": "veh_airship_sw",
+   "nw": "veh_airship_nw",
+   "ne": "veh_airship_ne"
+  }
  },
  "walkers": [
   {
@@ -1380,7 +1391,200 @@
      16
     ]
    ],
-   "speed": 1.2
+   "speed": 1.2,
+   "phase": 3
+  },
+  {
+   "id": "newsboy-2",
+   "pieceIdPrefix": "auto_copper_",
+   "waypoints": [
+    [
+     25,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     25,
+     10
+    ]
+   ],
+   "speed": 1.1,
+   "phase": 8
+  },
+  {
+   "id": "newsboy-3",
+   "pieceIdPrefix": "auto_blue_",
+   "waypoints": [
+    [
+     25,
+     10
+    ],
+    [
+     25,
+     26
+    ],
+    [
+     16,
+     26
+    ],
+    [
+     16,
+     10
+    ]
+   ],
+   "speed": 1.25,
+   "phase": 12
+  },
+  {
+   "id": "newsboy-4",
+   "pieceIdPrefix": "auto_newsboy_",
+   "waypoints": [
+    [
+     2,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     26
+    ],
+    [
+     2,
+     26
+    ]
+   ],
+   "speed": 1.35,
+   "phase": 8
+  },
+  {
+   "id": "newsboy-5",
+   "pieceIdPrefix": "auto_copper_",
+   "waypoints": [
+    [
+     25,
+     26
+    ],
+    [
+     25,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     26
+    ]
+   ],
+   "speed": 0.95,
+   "phase": 1
+  },
+  {
+   "id": "newsboy-6",
+   "pieceIdPrefix": "auto_blue_",
+   "waypoints": [
+    [
+     16,
+     4
+    ],
+    [
+     25,
+     4
+    ],
+    [
+     25,
+     10
+    ],
+    [
+     16,
+     10
+    ]
+   ],
+   "speed": 1.2,
+   "phase": 3
+  },
+  {
+   "id": "newsboy-7",
+   "pieceIdPrefix": "auto_newsboy_",
+   "waypoints": [
+    [
+     16,
+     10
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     2,
+     16
+    ],
+    [
+     16,
+     16
+    ]
+   ],
+   "speed": 1.03,
+   "phase": 7
+  },
+  {
+   "id": "newsboy-8",
+   "pieceIdPrefix": "auto_copper_",
+   "waypoints": [
+    [
+     16,
+     26
+    ],
+    [
+     25,
+     26
+    ],
+    [
+     25,
+     16
+    ],
+    [
+     16,
+     16
+    ]
+   ],
+   "speed": 1.15,
+   "phase": 4
+  },
+  {
+   "id": "newsboy-9",
+   "pieceIdPrefix": "auto_blue_",
+   "waypoints": [
+    [
+     2,
+     26
+    ],
+    [
+     2,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     26
+    ]
+   ],
+   "speed": 1.28,
+   "phase": 5
   }
  ]
 }
