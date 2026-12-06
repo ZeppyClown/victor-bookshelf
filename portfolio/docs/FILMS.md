@@ -8,7 +8,7 @@ read better here than on a sparse 40×40). Validated against `assets/atlas/manif
 
 - The 12 films: `FILMS` array (`F_(id,t,y,g,m,syn)`) in the shelf's `src.html`.
 - *The Last Lecture*: the `LECTURE` object in `src.html` (year 2008, own link = the lecture video).
-- 5 books: live shared state `GET https://leon-vasari-shelf.zeppyclown.workers.dev/state` → `books[]` (read only).
+- 5 books: live shared state `GET https://victor-bookshelf.zeppyclown.workers.dev/state` → `books[]` (read only).
 - Blurbs are the shelf synopses (trimmed at a word boundary with “…” if over 140 characters). No titles, years or URLs were invented.
 - The shelf has **no per-film deep link or hash routing**, so every `url` is `https://zeppyclown.github.io/victor-bookshelf/`
   with `"todo": "no per-film deep link on the shelf yet"`. Entries that carry their own external link in the shelf data keep it in `link`
