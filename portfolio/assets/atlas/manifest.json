@@ -1,5 +1,5 @@
 {
- "atlas": "town-1.png?v=5a75bb03d597",
+ "atlas": "town-1.png?v=58ccac8f6093",
  "tileW": 64,
  "tileH": 32,
  "kit": {
@@ -807,7 +807,7 @@
    "kitPiece": "st_tree"
   },
   "prop_bench": {
-   "x": 905,
+   "x": 1217,
    "y": 1345,
    "w": 54,
    "h": 43,
@@ -824,8 +824,8 @@
    "kitPiece": "st_bench_x"
   },
   "prop_stall": {
-   "x": 1858,
-   "y": 879,
+   "x": 1910,
+   "y": 1112,
    "w": 53,
    "h": 70,
    "anchorX": 26,
@@ -853,8 +853,8 @@
    "source": "original"
   },
   "prop_hedge": {
-   "x": 1802,
-   "y": 1511,
+   "x": 2006,
+   "y": 1470,
    "w": 40,
    "h": 36,
    "anchorX": 20,
@@ -872,8 +872,8 @@
    "kitPiece": "hedge_0101"
   },
   "ground_cobble": {
-   "x": 1970,
-   "y": 1511,
+   "x": 1974,
+   "y": 1512,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -887,8 +887,8 @@
    "kitPiece": "st_cobble"
   },
   "pave_0": {
-   "x": 1230,
-   "y": 1551,
+   "x": 1576,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -902,8 +902,8 @@
    "kitPiece": "pave_1000_0000+pave_0100_0000+pave_0010_0000+pave_0001_0000"
   },
   "pave_1": {
-   "x": 1296,
-   "y": 1551,
+   "x": 1642,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -917,8 +917,8 @@
    "kitPiece": "pave_0010_0000+pave_0100_0000+pave_0001_0000"
   },
   "pave_2": {
-   "x": 1758,
-   "y": 1551,
+   "x": 66,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -932,8 +932,8 @@
    "kitPiece": "pave_1000_0000+pave_0001_0000+pave_0010_0000"
   },
   "pave_3": {
-   "x": 1824,
-   "y": 1551,
+   "x": 132,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -947,8 +947,8 @@
    "kitPiece": "pave_0010_0000+pave_0001_0000"
   },
   "pave_4": {
-   "x": 1890,
-   "y": 1551,
+   "x": 198,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -962,8 +962,8 @@
    "kitPiece": "pave_1000_0000+pave_0100_0000+pave_0001_0000"
   },
   "pave_5": {
-   "x": 1956,
-   "y": 1551,
+   "x": 264,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -977,8 +977,8 @@
    "kitPiece": "pave_0010_0000+pave_0100_0000+pave_1000_0000+pave_0001_0000"
   },
   "pave_6": {
-   "x": 0,
-   "y": 1591,
+   "x": 330,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -992,8 +992,8 @@
    "kitPiece": "pave_1000_0000+pave_0001_0000"
   },
   "pave_7": {
-   "x": 66,
-   "y": 1591,
+   "x": 396,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1007,8 +1007,8 @@
    "kitPiece": "pave_0001_0000"
   },
   "pave_8": {
-   "x": 132,
-   "y": 1591,
+   "x": 462,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1022,8 +1022,8 @@
    "kitPiece": "pave_1000_0000+pave_0100_0000+pave_0010_0000"
   },
   "pave_9": {
-   "x": 198,
-   "y": 1591,
+   "x": 528,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1037,8 +1037,8 @@
    "kitPiece": "pave_0010_0000+pave_0100_0000"
   },
   "pave_10": {
-   "x": 1362,
-   "y": 1551,
+   "x": 1708,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1052,8 +1052,8 @@
    "kitPiece": "pave_1000_0000+pave_0001_0000+pave_0010_0000+pave_0100_0000"
   },
   "pave_11": {
-   "x": 1428,
-   "y": 1551,
+   "x": 1774,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1067,8 +1067,8 @@
    "kitPiece": "pave_0010_0000"
   },
   "pave_12": {
-   "x": 1494,
-   "y": 1551,
+   "x": 1840,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1082,8 +1082,8 @@
    "kitPiece": "pave_1000_0000+pave_0100_0000"
   },
   "pave_13": {
-   "x": 1560,
-   "y": 1551,
+   "x": 1906,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1097,8 +1097,8 @@
    "kitPiece": "pave_0100_0000"
   },
   "pave_14": {
-   "x": 1626,
-   "y": 1551,
+   "x": 1972,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1112,8 +1112,8 @@
    "kitPiece": "pave_1000_0000"
   },
   "pave_15": {
-   "x": 1692,
-   "y": 1551,
+   "x": 0,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1127,8 +1127,8 @@
    "kitPiece": "st_flag"
   },
   "rail_0": {
-   "x": 264,
-   "y": 1591,
+   "x": 594,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1142,8 +1142,8 @@
    "kitPiece": "rail_0101"
   },
   "rail_1": {
-   "x": 330,
-   "y": 1591,
+   "x": 660,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1157,8 +1157,8 @@
    "kitPiece": "rail_1010"
   },
   "rail_2": {
-   "x": 792,
-   "y": 1591,
+   "x": 1122,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1172,8 +1172,8 @@
    "kitPiece": "rail_0101"
   },
   "rail_3": {
-   "x": 858,
-   "y": 1591,
+   "x": 1188,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1187,8 +1187,8 @@
    "kitPiece": "rail_1010+rail_0101+st_cobble"
   },
   "rail_4": {
-   "x": 924,
-   "y": 1591,
+   "x": 1254,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1202,8 +1202,8 @@
    "kitPiece": "rail_1010"
   },
   "rail_5": {
-   "x": 990,
-   "y": 1591,
+   "x": 1320,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1217,8 +1217,8 @@
    "kitPiece": "rail_1010"
   },
   "rail_6": {
-   "x": 1056,
-   "y": 1591,
+   "x": 1386,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1232,8 +1232,8 @@
    "kitPiece": "st_cobble+rail_0101+rail_1010"
   },
   "rail_7": {
-   "x": 1122,
-   "y": 1591,
+   "x": 1452,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1247,8 +1247,8 @@
    "kitPiece": "rail_1010+rail_0101+st_cobble"
   },
   "rail_8": {
-   "x": 1188,
-   "y": 1591,
+   "x": 1518,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1262,8 +1262,8 @@
    "kitPiece": "rail_0101"
   },
   "rail_9": {
-   "x": 1254,
-   "y": 1591,
+   "x": 1584,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1277,8 +1277,8 @@
    "kitPiece": "rail_1010+st_cobble+rail_0101"
   },
   "rail_10": {
-   "x": 396,
-   "y": 1591,
+   "x": 726,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1292,8 +1292,8 @@
    "kitPiece": "rail_0101"
   },
   "rail_11": {
-   "x": 462,
-   "y": 1591,
+   "x": 792,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1307,8 +1307,8 @@
    "kitPiece": "rail_1010+rail_0101+st_cobble"
   },
   "rail_12": {
-   "x": 528,
-   "y": 1591,
+   "x": 858,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1322,8 +1322,8 @@
    "kitPiece": "st_cobble+rail_1010+rail_0101"
   },
   "rail_13": {
-   "x": 594,
-   "y": 1591,
+   "x": 924,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1337,8 +1337,8 @@
    "kitPiece": "rail_1010+st_cobble+rail_0101"
   },
   "rail_14": {
-   "x": 660,
-   "y": 1591,
+   "x": 990,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1352,8 +1352,8 @@
    "kitPiece": "st_cobble+rail_0101+rail_1010"
   },
   "rail_15": {
-   "x": 726,
-   "y": 1591,
+   "x": 1056,
+   "y": 1592,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1430,8 +1430,8 @@
    "kitPiece": "Newsboy walk_N (1x, with shadow)"
   },
   "auto_newsboy_ne": {
-   "x": 1690,
-   "y": 1427,
+   "x": 0,
+   "y": 1470,
    "w": 39,
    "h": 40,
    "anchorX": 15,
@@ -1447,7 +1447,7 @@
    "kitPiece": "Newsboy walk_NE (1x, with shadow)"
   },
   "auto_newsboy_e": {
-   "x": 1128,
+   "x": 1442,
    "y": 1470,
    "w": 35,
    "h": 39,
@@ -1464,8 +1464,8 @@
    "kitPiece": "Newsboy walk_E (1x, with shadow)"
   },
   "auto_newsboy_se": {
-   "x": 1456,
-   "y": 1511,
+   "x": 0,
+   "y": 1552,
    "w": 43,
    "h": 38,
    "anchorX": 22,
@@ -1482,7 +1482,7 @@
   },
   "auto_newsboy_s": {
    "x": 740,
-   "y": 1511,
+   "y": 1512,
    "w": 46,
    "h": 38,
    "anchorX": 26,
@@ -1498,8 +1498,8 @@
    "kitPiece": "Newsboy walk_S (1x, with shadow)"
   },
   "auto_newsboy_sw": {
-   "x": 644,
-   "y": 1551,
+   "x": 990,
+   "y": 1552,
    "w": 40,
    "h": 38,
    "anchorX": 24,
@@ -1515,7 +1515,7 @@
    "kitPiece": "Newsboy walk_SW (1x, with shadow)"
   },
   "auto_newsboy_w": {
-   "x": 1410,
+   "x": 1724,
    "y": 1470,
    "w": 35,
    "h": 39,
@@ -1532,7 +1532,7 @@
    "kitPiece": "Newsboy walk_W (1x, with shadow)"
   },
   "auto_newsboy_nw": {
-   "x": 716,
+   "x": 1062,
    "y": 1427,
    "w": 43,
    "h": 40,
@@ -1549,7 +1549,7 @@
    "kitPiece": "Newsboy walk_NW (1x, with shadow)"
   },
   "fx_smoke": {
-   "x": 491,
+   "x": 749,
    "y": 1345,
    "w": 51,
    "h": 52,
@@ -1565,8 +1565,8 @@
    "kitPiece": "stb_house3"
   },
   "fx_glow": {
-   "x": 2004,
-   "y": 1427,
+   "x": 1802,
+   "y": 1512,
    "w": 44,
    "h": 38,
    "anchorX": 22,
@@ -1579,7 +1579,7 @@
    "source": "original"
   },
   "fx_beam": {
-   "x": 330,
+   "x": 488,
    "y": 1345,
    "w": 159,
    "h": 55,
@@ -1665,8 +1665,8 @@
    "kitPiece": "stb_coachhouse2_door_sw_open"
   },
   "ground_cobble_b": {
-   "x": 966,
-   "y": 1551,
+   "x": 1312,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1680,8 +1680,8 @@
    "kitPiece": "st_cobble_b"
   },
   "ground_flag": {
-   "x": 1032,
-   "y": 1551,
+   "x": 1378,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1695,8 +1695,8 @@
    "kitPiece": "st_flag"
   },
   "ground_flag_b": {
-   "x": 1098,
-   "y": 1551,
+   "x": 1444,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1710,8 +1710,8 @@
    "kitPiece": "st_flag_b"
   },
   "ground_lawn": {
-   "x": 1164,
-   "y": 1551,
+   "x": 1510,
+   "y": 1552,
    "w": 64,
    "h": 32,
    "anchorX": 32,
@@ -1725,8 +1725,8 @@
    "kitPiece": "st_lawn"
   },
   "prop_barrels": {
-   "x": 1960,
-   "y": 1112,
+   "x": 1163,
+   "y": 1345,
    "w": 52,
    "h": 45,
    "anchorX": 26,
@@ -1742,8 +1742,8 @@
    "kitPiece": "st_barrels"
   },
   "prop_bush": {
-   "x": 1928,
-   "y": 1511,
+   "x": 1932,
+   "y": 1512,
    "w": 40,
    "h": 34,
    "anchorX": 20,
@@ -1760,8 +1760,8 @@
    "kitPiece": "pk_bush"
   },
   "prop_crates": {
-   "x": 1913,
-   "y": 879,
+   "x": 1965,
+   "y": 1112,
    "w": 56,
    "h": 57,
    "anchorX": 28,
@@ -1777,8 +1777,8 @@
    "kitPiece": "st_crates"
   },
   "prop_flowerbed": {
-   "x": 1320,
-   "y": 1591,
+   "x": 1650,
+   "y": 1592,
    "w": 38,
    "h": 26,
    "anchorX": 19,
@@ -1794,8 +1794,8 @@
    "kitPiece": "pk_flowerbed"
   },
   "prop_gwall_0101": {
-   "x": 1971,
-   "y": 879,
+   "x": 649,
+   "y": 1345,
    "w": 48,
    "h": 53,
    "anchorX": 24,
@@ -1812,8 +1812,8 @@
    "kitPiece": "gwall_0101"
   },
   "prop_gwall_1010": {
-   "x": 1910,
-   "y": 1112,
+   "x": 699,
+   "y": 1345,
    "w": 48,
    "h": 53,
    "anchorX": 24,
@@ -1830,8 +1830,8 @@
    "kitPiece": "gwall_1010"
   },
   "prop_hedge_0101": {
-   "x": 1844,
-   "y": 1511,
+   "x": 1848,
+   "y": 1512,
    "w": 40,
    "h": 36,
    "anchorX": 20,
@@ -1849,8 +1849,8 @@
    "kitPiece": "hedge_0101"
   },
   "prop_hedge_1010": {
-   "x": 1886,
-   "y": 1511,
+   "x": 1890,
+   "y": 1512,
    "w": 40,
    "h": 36,
    "anchorX": 20,
@@ -1868,7 +1868,7 @@
    "kitPiece": "hedge_1010"
   },
   "prop_postbox": {
-   "x": 2021,
+   "x": 2016,
    "y": 879,
    "w": 26,
    "h": 44,
@@ -1946,7 +1946,7 @@
    "kitPiece": "dk_windsock"
   },
   "veh_airship_shadow": {
-   "x": 799,
+   "x": 1057,
    "y": 1345,
    "w": 104,
    "h": 52,
@@ -1993,7 +1993,7 @@
    "kitPiece": "veh_carriage_sw"
   },
   "auto_blue_e": {
-   "x": 0,
+   "x": 314,
    "y": 1470,
    "w": 35,
    "h": 39,
@@ -2010,7 +2010,7 @@
    "kitPiece": "Newsboy walk_E (blue coat, with shadow)"
   },
   "auto_blue_n": {
-   "x": 961,
+   "x": 1273,
    "y": 1345,
    "w": 46,
    "h": 41,
@@ -2027,7 +2027,7 @@
    "kitPiece": "Newsboy walk_N (blue coat, with shadow)"
   },
   "auto_blue_ne": {
-   "x": 1062,
+   "x": 1408,
    "y": 1427,
    "w": 39,
    "h": 40,
@@ -2044,8 +2044,8 @@
    "kitPiece": "Newsboy walk_NE (blue coat, with shadow)"
   },
   "auto_blue_nw": {
-   "x": 1701,
-   "y": 1345,
+   "x": 370,
+   "y": 1427,
    "w": 43,
    "h": 40,
    "anchorX": 21,
@@ -2062,7 +2062,7 @@
   },
   "auto_blue_s": {
    "x": 0,
-   "y": 1511,
+   "y": 1512,
    "w": 46,
    "h": 38,
    "anchorX": 26,
@@ -2078,8 +2078,8 @@
    "kitPiece": "Newsboy walk_S (blue coat, with shadow)"
   },
   "auto_blue_se": {
-   "x": 1692,
-   "y": 1470,
+   "x": 1110,
+   "y": 1512,
    "w": 43,
    "h": 38,
    "anchorX": 22,
@@ -2095,8 +2095,8 @@
    "kitPiece": "Newsboy walk_SE (blue coat, with shadow)"
   },
   "auto_blue_sw": {
-   "x": 0,
-   "y": 1551,
+   "x": 346,
+   "y": 1552,
    "w": 40,
    "h": 38,
    "anchorX": 24,
@@ -2112,7 +2112,7 @@
    "kitPiece": "Newsboy walk_SW (blue coat, with shadow)"
   },
   "auto_blue_w": {
-   "x": 282,
+   "x": 596,
    "y": 1470,
    "w": 35,
    "h": 39,
@@ -2129,7 +2129,7 @@
    "kitPiece": "Newsboy walk_W (blue coat, with shadow)"
   },
   "auto_copper_e": {
-   "x": 564,
+   "x": 878,
    "y": 1470,
    "w": 35,
    "h": 39,
@@ -2146,7 +2146,7 @@
    "kitPiece": "Newsboy walk_E (copper coat, with shadow)"
   },
   "auto_copper_n": {
-   "x": 1331,
+   "x": 1643,
    "y": 1345,
    "w": 46,
    "h": 41,
@@ -2163,7 +2163,7 @@
    "kitPiece": "Newsboy walk_N (copper coat, with shadow)"
   },
   "auto_copper_ne": {
-   "x": 1376,
+   "x": 1722,
    "y": 1427,
    "w": 39,
    "h": 40,
@@ -2180,7 +2180,7 @@
    "kitPiece": "Newsboy walk_NE (copper coat, with shadow)"
   },
   "auto_copper_nw": {
-   "x": 370,
+   "x": 716,
    "y": 1427,
    "w": 43,
    "h": 40,
@@ -2198,7 +2198,7 @@
   },
   "auto_copper_s": {
    "x": 370,
-   "y": 1511,
+   "y": 1512,
    "w": 46,
    "h": 38,
    "anchorX": 26,
@@ -2214,8 +2214,8 @@
    "kitPiece": "Newsboy walk_S (copper coat, with shadow)"
   },
   "auto_copper_se": {
-   "x": 1110,
-   "y": 1511,
+   "x": 1456,
+   "y": 1512,
    "w": 43,
    "h": 38,
    "anchorX": 22,
@@ -2231,8 +2231,8 @@
    "kitPiece": "Newsboy walk_SE (copper coat, with shadow)"
   },
   "auto_copper_sw": {
-   "x": 322,
-   "y": 1551,
+   "x": 668,
+   "y": 1552,
    "w": 40,
    "h": 38,
    "anchorX": 24,
@@ -2248,7 +2248,7 @@
    "kitPiece": "Newsboy walk_SW (copper coat, with shadow)"
   },
   "auto_copper_w": {
-   "x": 846,
+   "x": 1160,
    "y": 1470,
    "w": 35,
    "h": 39,
@@ -2327,6 +2327,36 @@
    ],
    "source": "kit",
    "kitPiece": "air_scout_se"
+  },
+  "veh_airship_shadow_x": {
+   "x": 1858,
+   "y": 879,
+   "w": 156,
+   "h": 78,
+   "anchorX": 78,
+   "anchorY": 39,
+   "frames": 1,
+   "frameMs": 0,
+   "tags": [
+    "shadow"
+   ],
+   "source": "kit",
+   "kitPiece": "air_shadow_small_x"
+  },
+  "veh_airship_shadow_y": {
+   "x": 330,
+   "y": 1345,
+   "w": 156,
+   "h": 78,
+   "anchorX": 78,
+   "anchorY": 39,
+   "frames": 1,
+   "frameMs": 0,
+   "tags": [
+    "shadow"
+   ],
+   "source": "kit",
+   "kitPiece": "air_shadow_small_x"
   }
  },
  "autotile": {

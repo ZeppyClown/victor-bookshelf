@@ -245,6 +245,12 @@ def kit_sprites(kit):
     sh = kit.frame('air_shadow_small_x'); bb = sh.getbbox()
     out['veh_airship_shadow'] = dict(frames=[sh], anchor=((bb[0] + bb[2]) // 2, (bb[1] + bb[3]) // 2), tags=['shadow'],
                                      source='kit', kitPiece='air_shadow_small_x', note='anchor = centre of the shadow ellipse')
+    # The scout has a wider silhouette. Its cast shadow follows the same two isometric axes.
+    shadow = sh.crop(bb).resize((156, 78), Image.Resampling.BILINEAR)
+    for axis, frame in (('x', shadow), ('y', ImageOps.mirror(shadow))):
+        out['veh_airship_shadow_' + axis] = dict(
+            frames=[frame], anchor=(78, 39), tags=['shadow'], source='kit',
+            kitPiece='air_shadow_small_x', note='Scout shadow along the grid ' + axis + ' axis')
     # newsboy walk, 8 directions, shadow baked in
     dirs, ms, pivot = kit.newsboy('walk', shadow=True)
     for d, frames in dirs.items():

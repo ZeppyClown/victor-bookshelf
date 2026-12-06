@@ -155,7 +155,8 @@
       list.sort(byKey);
       // Flyer shadows lie on the ground under the buildings; off in lite mode (BUILD_SPEC §13).
       if (!state.lite) for (const v of flyers) if (v.shadow) {
-        if (atlas.has('veh_airship_shadow')) drawSprite('veh_airship_shadow', project(v.gx, v.gy), 0);
+        const shadowId = v.shadowPieceId || 'veh_airship_shadow';
+        if (atlas.has(shadowId)) drawSprite(shadowId, project(v.gx, v.gy), 0);
       }
       for (const it of list) drawSprite(it.sid, it.p, it.f);
       for (const v of flyers) drawSprite(v.pieceId, project(v.gx, v.gy, v.heightPx || 0), v.frame || 0);

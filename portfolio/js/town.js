@@ -151,6 +151,7 @@
     if (data.airship) {
       piece(data.airship.pieceId, 'airship');
       Object.values(data.airship.pieceIds || {}).forEach(id => piece(id, 'airship heading'));
+      Object.values(data.airship.shadowPieces || {}).forEach(id => piece(id, 'airship shadow'));
     }
     arr(data.walkers).forEach(function (w, i) {
       if (!w) return;

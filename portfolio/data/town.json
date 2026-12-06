@@ -1367,6 +1367,10 @@
    "sw": "veh_airship_sw",
    "nw": "veh_airship_nw",
    "ne": "veh_airship_ne"
+  },
+  "shadowPieces": {
+   "x": "veh_airship_shadow_x",
+   "y": "veh_airship_shadow_y"
   }
  },
  "walkers": [

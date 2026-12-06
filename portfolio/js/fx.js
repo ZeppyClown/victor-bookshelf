@@ -43,6 +43,7 @@
     obj.moving = path.total > 0 && remaining >= dwell;
     if (type === 'airship') {
       obj.pieceId = data.pieceIds?.[direction] || data.pieceId;
+      obj.shadowPieceId = data.shadowPieces?.[direction === 'sw' || direction === 'ne' ? 'y' : 'x'];
       obj.heightPx = (data.altitudePx || 0) + Math.sin(time / 1400) * 4;
     } else {
       // Street routes name tiles; their centre is half a tile in from each edge.
@@ -141,8 +142,10 @@
   function moverVisible(o) {
     const sprite = state.atlas.get(o.pieceId);
     const radius = sprite ? Math.max(sprite.w, sprite.h) : 48;
-    return visible(o.gx, o.gy, o.heightPx, radius) ||
-      (o.shadow && !state.lite && visible(o.gx, o.gy, 0, 52));
+    if (visible(o.gx, o.gy, o.heightPx, radius)) return true;
+    if (!o.shadow || state.lite) return false;
+    const shadow = state.atlas.get(o.shadowPieceId || 'veh_airship_shadow');
+    return !!shadow && visible(o.gx, o.gy, 0, shadow.w / 2);
   }
   function draw(ctx, view) {
     if (!state) return;
