@@ -1,0 +1,14 @@
+name = "outpost-study"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+# No routes: served at https://outpost-study.<account>.workers.dev only.
+# Secret (never in this file): `npx wrangler secret put OUTPOST_PASSWORD`.
+# Local tests pass it with `--var OUTPOST_PASSWORD:...`; DEV_TIME_SCALE is only ever passed on the command line.
+
+[durable_objects]
+bindings = [{ name = "WORLD", class_name = "World" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["World"]

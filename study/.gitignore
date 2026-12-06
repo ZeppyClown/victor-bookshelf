@@ -1,0 +1,9 @@
+# Local dev output: never commit
+worker/.wrangler/
+worker/node_modules/
+node_modules/
+tools/__pycache__/
+.DS_Store
+
+# Wrangler local secrets (never commit)
+worker/.dev.vars

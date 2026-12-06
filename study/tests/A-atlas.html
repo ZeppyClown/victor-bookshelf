@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A — world atlas check</title>
+<style>
+  body { margin: 0; padding: 12px; background: #3d4a3f; color: #eee; font: 12px/1.3 ui-monospace, Menlo, monospace; }
+  h2 { margin: 14px 0 6px; font-size: 13px; color: #ffd98a; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .cell { background: #55665a; padding: 4px; border-radius: 3px; }
+  .cell canvas { display: block; image-rendering: pixelated; }
+  .cell span { display: block; font-size: 10px; color: #f3f3f3; max-width: 260px; word-break: break-all; }
+  #mock { image-rendering: pixelated; display: block; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../assets/atlas/world.js"></script>
+<script>
+(function () {
+  'use strict';
+  var M = window.STUDY_ATLAS_WORLD, Z = 3;
+  var q = new URLSearchParams(location.search);
+  var only = q.get('only'), view = q.get('view'), still = q.has('still');
+  var img = new Image();
+  img.onload = function () { view === 'mock' ? mock() : sheet(); };
+  img.onerror = function () { console.error('world.png failed to load'); };
+  img.src = '../assets/atlas/' + M.image;
+
+  function draw(ctx, id, x, y, frame, z) {
+    var s = M.sprites[id];
+    if (!s) { console.error('unknown id ' + id); return; }
+    var f = (frame || 0) % s.frames;
+    ctx.drawImage(img, s.x + f * s.w, s.y, s.w, s.h, (x - s.ax) * z, (y - s.ay) * z, s.w * z, s.h * z);
+  }
+  function frameAt(id, t) { var s = M.sprites[id]; return s.frames > 1 && s.frameMs ? Math.floor(t / s.frameMs) % s.frames : 0; }
+
+  function group(id) {
+    var g = id.split('_')[0];
+    if (g === 'zombie') return id.split('_').slice(0, 2).join('_');
+    if (g === 'bot') return id.split('_').slice(0, 2).join('_');
+    return { ground: 'ground', wall: 'walls', wallr: 'walls', gate: 'walls', gater: 'walls', tree: 'trees',
+      ruin: 'ruins' }[g] || (/^(bullet|muzzle|hit|crate|campfire|scrap)/.test(id) ? 'effects' : 'props');
+  }
+
+  function sheet() {
+    var root = document.getElementById('root'), groups = {}, anims = [];
+    Object.keys(M.sprites).forEach(function (id) {
+      if (only && id.indexOf(only) !== 0) return;
+      (groups[group(id)] = groups[group(id)] || []).push(id);
+    });
+    Object.keys(groups).forEach(function (g) {
+      var h = document.createElement('h2'); h.textContent = g + ' (' + groups[g].length + ')'; root.appendChild(h);
+      var grid = document.createElement('div'); grid.className = 'grid'; root.appendChild(grid);
+      groups[g].forEach(function (id) {
+        var s = M.sprites[id], cell = document.createElement('div'); cell.className = 'cell';
+        // strip of all frames + a live animated copy at the end
+        var n = s.frames, pad = 2, W = (s.w + pad) * (n + (n > 1 ? 1 : 0)), c = document.createElement('canvas');
+        c.width = W * Z; c.height = s.h * Z;
+        var ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+        function paint(live) {
+          ctx.clearRect(0, 0, c.width, c.height);
+          for (var k = 0; k < n + (n > 1 ? 1 : 0); k++) {
+            var ox = k * (s.w + pad);
+            ctx.fillStyle = k === n ? '#6d8274' : '#62766a'; ctx.fillRect(ox * Z, 0, s.w * Z, s.h * Z);
+            var f = k < n ? k : live;
+            ctx.drawImage(img, s.x + f * s.w, s.y, s.w, s.h, ox * Z, 0, s.w * Z, s.h * Z);
+            ctx.fillStyle = '#ff2a6d'; ctx.fillRect((ox + s.ax) * Z, s.ay * Z, Z, Z);  // anchor pixel
+            if (s.muzzle) { ctx.fillStyle = '#29e0ff'; ctx.fillRect((ox + s.ax + s.muzzle[0]) * Z, (s.ay + s.muzzle[1]) * Z, Z, Z); }
+          }
+        }
+        paint(0);
+        if (n > 1 && !still) anims.push({ id: id, paint: paint });
+        var label = document.createElement('span');
+        label.textContent = id + ' ' + s.w + 'x' + s.h + (n > 1 ? ' ×' + n + ' @' + s.frameMs + 'ms' : '') + ' a' + s.ax + ',' + s.ay;
+        cell.appendChild(c); cell.appendChild(label); grid.appendChild(cell);
+      });
+    });
+    if (anims.length) {
+      (function loop(t) { anims.forEach(function (a) { a.paint(frameAt(a.id, t)); }); requestAnimationFrame(loop); })(0);
+    }
+    document.title = 'A atlas: ' + Object.keys(M.sprites).length + ' sprites';
+  }
+
+  // Mock outpost corner: ground, walls with a gate, a bot shooting a zombie, campfire with resting bots.
+  function mock() {
+    var cols = 20, rows = 12, Zm = 3, c = document.createElement('canvas');
+    c.id = 'mock'; c.width = cols * 16 * Zm; c.height = rows * 16 * Zm; document.getElementById('root').appendChild(c);
+    var ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    var t = Number(q.get('t') || 0);
+    function rnd(i) { var x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }
+    function frame(tt) {
+      ctx.clearRect(0, 0, c.width, c.height);
+      for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) {
+        var inside = x >= 3 && x <= 14 && y >= 2 && y <= 10, r = rnd(x * 31 + y * 7);
+        var id = 'ground_grass_' + (1 + Math.floor(r * 4));
+        if (!inside && r > 0.9) id = 'ground_grass_tuft_1';
+        if (!inside && r < 0.05) id = 'ground_grass_flowers';
+        if (x >= 7 && x <= 9 && y >= 5 && y <= 7) {
+          id = 'ground_dirt_' + ['tl', 't', 'tr', 'l', 'c', 'r', 'bl', 'b', 'br'][(y - 5) * 3 + (x - 7)];
+        }
+        draw(ctx, id, x * 16, y * 16, 0, Zm);
+      }
+      var list = [];
+      function put(id, x, y, f, z) { list.push([y, id, x, f]); }
+      // barricade: top row y=2, bottom row y=10 with gate at x=8, sides x=3 and x=14
+      for (var x = 3; x <= 14; x++) {
+        put(x === 3 ? 'wall_corner_tl' : x === 14 ? 'wall_corner_tr' : 'wall_h', x * 16 + 8, 2 * 16 + 15);
+        put(x === 3 ? 'wall_corner_bl' : x === 14 ? 'wall_corner_br' : x === 8 ? 'gate_h' : 'wall_h', x * 16 + 8, 10 * 16 + 15);
+      }
+      for (var y = 3; y <= 9; y++) { put('wall_v', 3 * 16 + 8, y * 16 + 15); put('wall_v', 14 * 16 + 8, y * 16 + 15); }
+      put('campfire', 8 * 16 + 8, 6 * 16 + 12, frameAt('campfire', tt));
+      put('log_seat', 8 * 16 + 8, 7 * 16 + 14);
+      put('bot_mechanic_sit_right', 6 * 16 + 12, 6 * 16 + 13, frameAt('bot_mechanic_sit_right', tt));
+      put('bot_scout_sit_left', 10 * 16 + 4, 6 * 16 + 13, frameAt('bot_scout_sit_left', tt));
+      put('crate', 10 * 16 + 6, 8 * 16 + 10); put('barrel_1', 4 * 16 + 8, 3 * 16 + 14); put('barrel_rust', 5 * 16 + 4, 3 * 16 + 15);
+      put('pallet', 12 * 16 + 8, 3 * 16 + 15); put('cardboard', 13 * 16 + 4, 4 * 16 + 14);
+      // gunner on the right wall shooting a zombie walking in from the right
+      var gx = 13 * 16 + 4, gy = 6 * 16 + 14, zx = 17 * 16 + 8 - ((tt / 60) % 24), zy = 6 * 16 + 14;
+      put('bot_gunner_shoot_right', gx, gy, frameAt('bot_gunner_shoot_right', tt));
+      var ms = M.sprites.bot_gunner_shoot_right.muzzle;
+      if (frameAt('bot_gunner_shoot_right', tt) === 0) put('muzzle_right', gx + ms[0], gy + ms[1], 0);
+      put('bullet', gx + ms[0] + 10 + ((tt / 8) % 30), gy + ms[1]);
+      put('zombie_small_walk_left', zx, zy, frameAt('zombie_small_walk_left', tt));
+      put('hit_spark', zx - 2, zy - 8, frameAt('hit_spark', tt));
+      put('zombie_cp2_walk_left', 18 * 16, 9 * 16 + 4, frameAt('zombie_cp2_walk_left', tt));
+      put('zombie_big_walk_up', 8 * 16 + 8, 11 * 16 + 15, frameAt('zombie_big_walk_up', tt));
+      put('bot_scout_idle_down', 7 * 16 + 8, 9 * 16 + 14, frameAt('bot_scout_idle_down', tt));
+      // trees / nature outside
+      [['tree_pine', 1, 4], ['tree_oak', 0, 8], ['tree_birch', 17, 3], ['tree_spruce', 16, 10], ['bush_2', 2, 11],
+       ['bush_1', 18, 6], ['rock_1', 1, 1], ['flower_1', 16, 1], ['stump', 11, 11], ['ruin_wall', 18, 1],
+       ['ruin_corner', 19, 1], ['ruin_bricks', 19, 3], ['grass_1', 15, 8], ['mushroom', 2, 6]].forEach(function (p) {
+        put(p[0], p[1] * 16 + 8, p[2] * 16 + 15);
+      });
+      list.sort(function (a, b) { return a[0] - b[0]; });
+      list.forEach(function (e) { draw(ctx, e[1], e[2], e[0], e[3] || 0, Zm); });
+    }
+    if (q.has('t')) frame(t);
+    else (function loop(tt) { frame(tt); requestAnimationFrame(loop); })(0);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C-desk · desk with a fake API</title>
+  <link rel="stylesheet" href="../css/desk.css">
+  <!--
+    Test page for the desk (agent SC). Study.api is replaced by a fake that runs SB's StudyRules state machine
+    against a controllable "server" clock:
+      Study.fake.advance(ms)   move the server clock forward and notify subscribers
+      Study.fake.clock.skew    server clock minus browser clock (default +90 s, ?skew=ms) to prove skew handling
+      Study.fake.failNext()    make the next request reject (tests the gentle error notes)
+    Query: ?mode=server|local (chip), ?latency=ms (default 40), ?nooutpost (test the guard), ?seed=demo (sample data)
+  -->
+</head>
+<body>
+  <div id="desk" class="desk" data-phase="idle"></div>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search);
+      if (q.has('nooutpost')) return;
+      ['../assets/atlas/world.js', '../assets/atlas/robots.js', '../data/outpost.js'].forEach(src => document.write('<script src="' + src + '"><\/script>'));
+    }());
+  </script>
+  <script src="../js/api.js"></script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search);
+      if (q.has('nooutpost')) return;
+      ['../js/atlas.js', '../js/outpost.js'].forEach(src => document.write('<script src="' + src + '"><\/script>'));
+    }());
+  </script>
+  <script>
+    (function () {
+      'use strict';
+      const q = new URLSearchParams(location.search);
+      const R = window.StudyRules;
+      if (!R) throw new Error('C-desk needs StudyRules from js/api.js');
+      const clock = { skew: q.has('skew') ? Number(q.get('skew')) : 90000, extra: 0 };
+      const now = () => Date.now() + clock.skew + clock.extra;
+      const latency = q.has('latency') ? Number(q.get('latency')) : 40;
+      let s = R.initial(now());
+      let failing = 0;
+      const listeners = new Set();
+      const copy = x => JSON.parse(JSON.stringify(x));
+      const log = [];
+
+      if (q.get('seed') === 'demo') {
+        const t = now();
+        ['Read chapter 4: thermodynamics', 'Flashcards: 40 Spanish verbs', 'Problem set 3, questions 1–6', 'Email the study group'].forEach(title => R.run(s, 'POST', '/api/tasks', { title }, t));
+        const first = s.tasks[0]; R.run(s, 'PATCH', '/api/tasks/' + first.id, { done: true }, t);
+        Object.assign(s.today, { focusMin: 75, sessions: 3, abandoned: 1, cleared: 225, scrap: 80 });
+        Object.assign(s.totals, { focusMin: 1340, sessions: 44, abandoned: 5, tasksDone: 61, cleared: 4020, scrap: 1645 });
+        s.crew.forEach(c => { c.minutes = 1340; c.level = Math.floor(Math.sqrt(1340 / 30)); });
+      }
+
+      function req(method, path, body) {
+        log.push({ method, path, body, at: now() });
+        return new Promise((resolve, reject) => setTimeout(() => {
+          if (failing > 0) { failing--; const e = new Error('fake failure'); e.status = 503; reject(e); return; }
+          try { resolve(copy(R.run(s, method, path, body || {}, now()))); } catch (e) { reject(e); }
+        }, latency));
+      }
+      function notify() { return req('GET', '/api/state').then(st => { listeners.forEach(fn => fn(st)); return st; }); }
+
+      const api = {
+        base: 'fake://',
+        mode: q.get('mode') || 'local',
+        getState: () => req('GET', '/api/state'),
+        startSession: (focusMin, breakMin) => req('POST', '/api/session/start', { focusMin, breakMin }),
+        abandon: () => req('POST', '/api/session/abandon'),
+        skipBreak: () => req('POST', '/api/session/skip-break'),
+        addTask: title => req('POST', '/api/tasks', { title }),
+        updateTask: (id, patch) => req('PATCH', '/api/tasks/' + encodeURIComponent(id), patch),
+        deleteTask: id => req('DELETE', '/api/tasks/' + encodeURIComponent(id)),
+        subscribe(fn) {
+          listeners.add(fn);
+          if (listeners.size === 1) setInterval(notify, 5000);
+          notify();
+          return () => listeners.delete(fn);
+        }
+      };
+      window.Study = window.Study || {};
+      window.Study.api = api;
+      window.Study.fake = {
+        clock, log,
+        now,
+        advance(ms) { clock.extra += ms; return notify(); },
+        failNext(k) { failing = k || 1; },
+        get raw() { return s; }
+      };
+    }());
+  </script>
+  <script src="../js/desk.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

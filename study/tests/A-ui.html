@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A — UI pieces check</title>
+<style>
+  body { margin: 0; padding: 16px; background: #d2ad7c; font: 13px/1.3 system-ui, sans-serif; color: #3a2a26; }
+  h2 { margin: 18px 0 8px; font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .item { text-align: center; font-size: 10px; }
+  .item img { display: block; margin: 0 auto 2px; }
+  .px { image-rendering: pixelated; }
+  .nine { box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+  .win { position: relative; width: 520px; height: 300px; }
+  .win canvas { position: absolute; left: 18px; top: 18px; width: 484px; height: 258px; background: #6f9a78; }
+  .win .frame { position: absolute; inset: 0; box-sizing: border-box; }
+  .card { position: relative; width: 136px; height: 192px; }
+  .card img { position: absolute; }
+</style>
+</head>
+<body>
+<h2>Stretched 9-slice (border-image from ui.json)</h2>
+<div class="row" id="nine"></div>
+<h2>Outpost window: frame_cardboard over a canvas (window must be see-through)</h2>
+<div class="row"><div class="win" id="win"><canvas></canvas><div class="frame" id="frame"></div></div></div>
+<h2>Crew cards: portrait behind card_portrait window</h2>
+<div class="row" id="crew"></div>
+<h2>All pieces at 1x</h2>
+<div class="row" id="all"></div>
+<script src="../assets/ui/ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var base = '../assets/ui/';
+  // ui.json via fetch would fail from file://, so read it through a tiny inline loader when served; fallback: XHR
+  function getJSON(url, cb) {
+    var x = new XMLHttpRequest(); x.open('GET', url); x.onload = function () { cb(JSON.parse(x.responseText)); };
+    x.onerror = function () { console.error('could not load ' + url); }; x.send();
+  }
+  (function (cb) { cb(window.STUDY_UI); })(function (UI) {
+    function src(e) { return base + (window.devicePixelRatio >= 2 && e.file2x ? e.file2x : e.file); }
+    function nine(el, e, w, h) {
+      var s = e.slice, sc = e.file2x ? 2 : 1;
+      el.style.borderStyle = 'solid';
+      el.style.borderWidth = s.top + 'px ' + s.right + 'px ' + s.bottom + 'px ' + s.left + 'px';
+      el.style.borderImage = 'url("' + base + (e.file2x || e.file) + '") ' + s.top * sc + ' ' + s.right * sc + ' ' +
+        s.bottom * sc + ' ' + s.left * sc + ' fill / ' + s.top + 'px ' + s.right + 'px ' + s.bottom + 'px ' + s.left + 'px stretch';
+      if (w) el.style.width = w + 'px'; if (h) el.style.height = h + 'px';
+    }
+    var N = document.getElementById('nine');
+    [['panel_paper', 360, 220], ['panel_cardboard', 300, 160], ['panel_notebook', 260, 200], ['sticky_yellow', 200, 120],
+     ['btn_orange', 180, 56], ['btn_cream_hover', 140, 56], ['btn_cream_pressed', 140, 56], ['ribbon', 260, 50],
+     ['bar_track', 220, 32], ['bubble', 220, 90]].forEach(function (p) {
+      var d = document.createElement('div'); d.className = 'nine'; d.textContent = p[0]; nine(d, UI[p[0]], p[1], p[2]); N.appendChild(d);
+    });
+    var f = document.getElementById('frame'), e = UI.frame_cardboard, s = e.slice;
+    f.style.borderStyle = 'solid';
+    f.style.borderWidth = s.top + 'px ' + s.right + 'px ' + s.bottom + 'px ' + s.left + 'px';
+    f.style.borderImage = 'url("' + base + e.file2x + '") ' + s.top * 2 + ' ' + s.right * 2 + ' ' + s.bottom * 2 + ' ' + s.left * 2 + ' / ' +
+      s.top + 'px ' + s.right + 'px ' + s.bottom + 'px ' + s.left + 'px stretch';
+    var cv = document.querySelector('#win canvas'), cx = cv.getContext('2d'); cv.width = 242; cv.height = 129;
+    for (var i = 0; i < 40; i++) { cx.fillStyle = i % 2 ? '#5f8a6a' : '#7fa784'; cx.fillRect((i * 37) % 242, (i * 53) % 129, 12, 12); }
+    var C = document.getElementById('crew'), cp = UI.card_portrait, w = cp.window;
+    ['gunner', 'mechanic', 'scout'].forEach(function (k) {
+      var d = document.createElement('div'); d.className = 'card';
+      var p = new Image(); p.src = '../assets/portraits/' + k + '.png'; p.className = 'px';
+      p.style.left = w.x + (w.w - 64) / 2 + 'px'; p.style.top = w.y + 'px'; p.style.width = '64px'; p.style.height = '96px';
+      p.style.clip = 'auto'; p.style.background = '#243138';
+      var fr = new Image(); fr.src = src(cp); fr.style.left = 0; fr.style.top = 0; fr.width = cp.w; fr.height = cp.h;
+      d.appendChild(p); d.appendChild(fr); C.appendChild(d);
+    });
+    var A = document.getElementById('all');
+    Object.keys(UI).forEach(function (k) {
+      var e = UI[k], d = document.createElement('div'); d.className = 'item';
+      var im = new Image(); im.src = src(e); im.width = e.w * (e.pixel ? 2 : 1); im.height = e.h * (e.pixel ? 2 : 1);
+      if (e.pixel) im.className = 'px';
+      im.onerror = function () { console.error('404 ' + im.src); };
+      d.appendChild(im); d.appendChild(document.createTextNode(k + ' ' + e.w + 'x' + e.h)); A.appendChild(d);
+    });
+  });
+})();
+</script>
+</body>
+</html>
