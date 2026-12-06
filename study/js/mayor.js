@@ -693,6 +693,7 @@
     host.classList.add('mayor');
     host.innerHTML = `<div class="mayor-sheet" data-ref="sheet"></div>
       <aside class="mayor-side" aria-label="Mayor's notes">
+        <h2 class="office-title">Mayor’s office</h2>
         <section class="m-card m-forecast" data-ref="forecast"></section>
         <details class="m-card m-legend-card" data-ref="legend"></details>
       </aside>

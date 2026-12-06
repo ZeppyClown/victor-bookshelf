@@ -121,3 +121,5 @@
   .mayor-side { flex-basis: 230px; min-width: 180px; }
   .m-legend { grid-template-columns: 1fr; }
 }
+
+.office-title { margin: 0; color: #fff5df; font: 600 1rem var(--font-display); }

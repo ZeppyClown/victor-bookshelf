@@ -162,6 +162,7 @@
     // tour camera: clock only runs while the view is shown; `pin` = a lookAt() target that holds until tour()
     const tour = { i: -1, mode: 'hold', clock: 0, last: 0, until: 0, from: null, to: null, start: 0, dur: 0, pin: null, pos: null, clampBox: null };
     const cam = new Iso.Camera();
+    let officeShot = null;
     let manual = false, drag = null, waveUnits = [], lastWaveTick = -Infinity, clockOffset = 0;
     const hooks = { effects: [], overlay: [] };
     const stats = { scale: 1, dpr: 1, zoom: 1, redraws: 0, drawn: 0, culled: 0, bars: 0, ready: false, sources: [], missing: [], camera: null };
@@ -214,6 +215,9 @@
     }
     function spriteId(d, noFrac) {
       if (d.kind === 'wall' || d.kind === 'gate') return wallSprite(d, noFrac ? 1 : hpFrac(d.owner.id));
+      if (officeShot?.open && d.id === town.core.id) {
+        return atlas.sprite(d.pieceId)?.states?.open || d.pieceId;
+      }
       return d.pieceId;
     }
 
@@ -516,13 +520,56 @@
       const o = sl ? { x: sl.gridX + 0.5, y: sl.gridY + 0.5 } : w ? { x: w.gridX + (w.axis === 'x' ? w.length / 2 : 0.5), y: w.gridY + (w.axis === 'y' ? w.length / 2 : 0.5) } : null;
       return o && { x: (o.x - o.y) * HW, y: (o.x + o.y) * HH - CAM.lift };
     }
+    function cancelOffice() {
+      officeShot = null;
+      if (canvas) canvas.style.removeProperty('transform');
+      dirty = true;
+      kick();
+    }
+
+    function enterOffice(done) {
+      if (rm || !visible || !ready || !scene) return false;
+      const core = scene.drawables.find(d => d.id === town.core?.id);
+      const sprite = core && atlas.sprite(core.pieceId);
+      if (!sprite?.door || !Number.isFinite(cam.cx)) return false;
+      const centre = Iso.gridToWorld(core.gx + core.w / 2, core.gy + core.h / 2);
+      const door = sprite.door;
+      officeShot = {
+        fromX: cam.cx, fromY: cam.cy,
+        x: centre.x + door.x + door.w / 2 - sprite.ax,
+        y: centre.y + door.y + door.h / 2 - sprite.ay,
+        start: performance.now(), done, open: false
+      };
+      kick();
+      return true;
+    }
+
+    function stepOffice(now) {
+      const shot = officeShot;
+      if (rm || now - shot.start >= 850) {
+        cancelOffice();
+        shot.done();
+        return;
+      }
+      const smooth = t => { const p = Math.max(0, Math.min(1, t)); return p * p * (3 - 2 * p); };
+      const t = (now - shot.start) / 850;
+      const approach = smooth(t / .72);
+      const zoom = smooth((t - .24) / .76);
+      cam.place(cam.scale, shot.fromX + (shot.x - shot.fromX) * approach, shot.fromY + (shot.y - shot.fromY) * approach);
+      shot.open = t > .52;
+      canvas.style.transform = `scale(${1 + zoom * 3})`;
+      dirty = true;
+    }
+
     function tick() {
       raf = 0; if (!visible) return;
       // late art: pick up siege.js / horde.js when they appear after mount
       const now = Date.now();
       if (now - lastAtlasCheck > 1000) { lastAtlasCheck = now; ensureAtlas(); }
       if (sizeDirty) applySize();
-      if (ready && scene) { stepTour(performance.now()); if (placeCamera()) dirty = true; }
+      if (officeShot) stepOffice(performance.now());
+      else if (ready && scene) { stepTour(performance.now()); if (placeCamera()) dirty = true; }
+      if (!visible) return;
       if (override?.session?.phase === 'focus' && now - lastWaveTick >= (rm ? 400 : 65)) {
         lastWaveTick = now;
         const next = window.StudyRules?.waveUnits(override, now + clockOffset) || [];
@@ -537,7 +584,7 @@
     function onResize() { sizeDirty = true; kick(); }
 
     function pan(dx, dy) {
-      if (!ready || !tour.pos) return;
+      if (officeShot || !ready || !tour.pos) return;
       manual = true;
       tour.pin = null;
       tour.mode = 'hold';
@@ -587,6 +634,7 @@
         else if (raf) { cancelAnimationFrame(raf); raf = 0; }
       },
       resize: onResize,
+      enterOffice, cancelOffice,
       // Point the camera at a gate, district, slot or wall id and hold there (the simulation: the district under
       // attack). Returns false for an unknown id. tour() goes back to touring the gates.
       lookAt(id, instant = false) {

@@ -453,3 +453,6 @@ button, input { font: inherit; color: inherit; }
 .crew-upgrade, .defence-workshop button, .siege-controls button { border: 1px solid currentColor; border-radius: 5px; padding: .28rem .45rem; background: #fff5df; color: #312621; font: inherit; }
 .crew-upgrade:disabled, .defence-workshop button:disabled { opacity: .55; }
 .crew-member:has(.crew-upgrade) { flex-wrap: wrap; }
+
+.window-frame.office-entering { overflow: hidden; }
+.office-entering #outpost { transform-origin: center; cursor: default; }

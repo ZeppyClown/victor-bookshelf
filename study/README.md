@@ -11,6 +11,7 @@ Mekai kit atlas (`../portfolio/assets/atlas/`) for the buildings, streets and pr
 
 - Start a focus session to spawn waves of zombies and copper robots. Waves follow the town lanes and can damage a gate and a nearby wall. Health is saved in the same world as the timer.
 - Drag the defence view with a mouse or touch, or focus it and use the arrow keys. **Find attackers** jumps to the active gate. **Resume tour** returns to the automatic camera.
+- From the defence view, select **Mayor’s office** to enter through the clock tower and open the paper survey. Keyboard activation and reduced-motion settings open the office immediately.
 - Choose a damaged wall or gate in **Workshop** to restore it for 5 scrap. Crew members can be upgraded five times, starting at 10 scrap. Upgrades increase crew level and reduce wave damage. Earn scrap by completing focus minutes or ticking off a task for the first time.
 
 ## Run it locally
