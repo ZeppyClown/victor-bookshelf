@@ -436,3 +436,20 @@ button, input { font: inherit; color: inherit; }
 .view-toggle:active { transform: rotate(1.2deg) translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .view-toggle[aria-pressed="true"] { background: var(--mustard); }
 @media (max-width: 599.98px) { .view-toggle { top: -12px; right: 12px; font-size: 12px; min-height: 28px; padding: 4px 10px 5px; } }
+
+/* Defence navigation and workshop */
+#outpost { touch-action: none; cursor: grab; }
+#outpost:active { cursor: grabbing; }
+#outpost:focus-visible { outline: 3px solid #17686f; outline-offset: -4px; }
+.siege-controls { position: absolute; z-index: 2; right: 12px; bottom: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: flex-end; pointer-events: none; }
+.siege-controls span { padding: .25rem .4rem; border-radius: 4px; background: #fff5df; color: #312621; font-size: .75rem; }
+.siege-controls button { pointer-events: auto; }
+@media (max-width: 599.98px) { .siege-controls span { display: none; } }
+.siege-controls[hidden] { display: none; }
+.defence-workshop { border-top: 1px dashed currentColor; margin-top: .75rem; padding-top: .6rem; }
+.defence-workshop h2 { font-size: 1rem; margin: 0; }
+.defence-workshop p { margin: .25rem 0; }
+.defence-workshop select { max-width: min(100%, 19rem); }
+.crew-upgrade, .defence-workshop button, .siege-controls button { border: 1px solid currentColor; border-radius: 5px; padding: .28rem .45rem; background: #fff5df; color: #312621; font: inherit; }
+.crew-upgrade:disabled, .defence-workshop button:disabled { opacity: .55; }
+.crew-member:has(.crew-upgrade) { flex-wrap: wrap; }

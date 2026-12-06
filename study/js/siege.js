@@ -162,6 +162,7 @@
     // tour camera: clock only runs while the view is shown; `pin` = a lookAt() target that holds until tour()
     const tour = { i: -1, mode: 'hold', clock: 0, last: 0, until: 0, from: null, to: null, start: 0, dur: 0, pin: null, pos: null, clampBox: null };
     const cam = new Iso.Camera();
+    let manual = false, drag = null, waveUnits = [], lastWaveTick = -Infinity, clockOffset = 0;
     const hooks = { effects: [], overlay: [] };
     const stats = { scale: 1, dpr: 1, zoom: 1, redraws: 0, drawn: 0, culled: 0, bars: 0, ready: false, sources: [], missing: [], camera: null };
 
@@ -367,9 +368,11 @@
         push({ depth: sl.gridX + sl.gridY, height: 100, id: 'tw:' + slotId, sid, p, f: atlas.frameAt(sid, now), tower: { frac, sl } });
       });
       // units layer (later: enemies). depth = current tile, like the portfolio walkers
-      for (const u of units) {
+      for (const u of units.concat(waveUnits)) {
         const p = cam.project(u.gx, u.gy, u.heightPx || 0);
-        push({ depth: Math.floor(u.gx) + Math.floor(u.gy), height: 0, id: 'u:' + u.id, sid: u.pieceId, p, f: u.frame || 0, flip: !!u.flip, unit: u });
+        const frames = atlas.sprite(u.pieceId)?.frames || 1;
+        const frame = rm ? 0 : u.death ? Math.min(u.frame, frames - 1) : (u.frame || 0) % frames;
+        push({ depth: Math.floor(u.gx) + Math.floor(u.gy), height: 0, id: 'u:' + u.id, sid: u.pieceId, p, f: frame, flip: !!u.flip, unit: u });
       }
       list.sort(byKey);
       lastOrder = list.map(it => it.id);
@@ -468,6 +471,7 @@
     }
     function stepTour(now) {
       if (!scene) return;
+      if (manual) return;
       const dt = tour.last ? Math.min(250, Math.max(0, now - tour.last)) : 0;
       tour.last = now; tour.clock += dt;
       if (tour.i < 0) { tour.i = firstStop(); tour.pos = clampPos(stopPoint(scene.stops[tour.i])); tour.mode = 'hold'; tour.until = tour.clock + CAM.pauseMs; }
@@ -519,6 +523,12 @@
       if (now - lastAtlasCheck > 1000) { lastAtlasCheck = now; ensureAtlas(); }
       if (sizeDirty) applySize();
       if (ready && scene) { stepTour(performance.now()); if (placeCamera()) dirty = true; }
+      if (override?.session?.phase === 'focus' && now - lastWaveTick >= (rm ? 400 : 65)) {
+        lastWaveTick = now;
+        const next = window.StudyRules?.waveUnits(override, now + clockOffset) || [];
+        if (next.length || waveUnits.length) dirty = true;
+        waveUnits = next;
+      }
       if (!dirty && anims.length && now - lastDraw >= 100) for (const a of anims) if (atlas.frameAt(a.id, now) !== a.frame) { dirty = true; break; }
       if (dirty) { dirty = false; lastDraw = now; try { render(); } catch (e) { console.error('[siege] render failed', e); } }
       raf = requestAnimationFrame(tick);
@@ -526,9 +536,36 @@
     function kick() { if (visible && !raf) raf = requestAnimationFrame(tick); }
     function onResize() { sizeDirty = true; kick(); }
 
+    function pan(dx, dy) {
+      if (!ready || !tour.pos) return;
+      manual = true;
+      tour.pin = null;
+      tour.mode = 'hold';
+      tour.pos = clampPos({x: tour.pos.x + dx / cam.zoom, y: tour.pos.y + dy / cam.zoom});
+      dirty = true;
+      kick();
+    }
+
     return {
       mount(c, gs) {
         canvas = c; ctx = c.getContext('2d', { alpha: false }); getState = typeof gs === 'function' ? gs : () => ({});
+        canvas.tabIndex = 0;
+        canvas.addEventListener('pointerdown', event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
+          canvas.setPointerCapture(event.pointerId);
+        });
+        canvas.addEventListener('pointermove', event => {
+          if (!drag || drag.id !== event.pointerId) return;
+          pan(drag.x - event.clientX, drag.y - event.clientY);
+          drag.x = event.clientX;
+          drag.y = event.clientY;
+        });
+        canvas.addEventListener('lostpointercapture', () => { drag = null; });
+        canvas.addEventListener('keydown', event => {
+          const d = {ArrowLeft: [-36, 0], ArrowRight: [36, 0], ArrowUp: [0, -36], ArrowDown: [0, 36]}[event.key];
+          if (d) { event.preventDefault(); pan(...d); }
+        });
         if (ro) ro.disconnect();
         if (window.ResizeObserver) { ro = new ResizeObserver(onResize); ro.observe(c); }
         window.addEventListener('resize', onResize);
@@ -536,7 +573,13 @@
         try { override = getState() || null; } catch (e) { override = null; }
         ensureAtlas(); sizeDirty = true; dirty = true; kick();
       },
-      setState(state) { override = state || null; dirty = true; ensureAtlas(); kick(); },
+      setState(state) {
+        override = state || null;
+        if (Number.isFinite(state?.now)) clockOffset = state.now - Date.now();
+        if (state?.session?.phase !== 'focus') waveUnits = [];
+        lastWaveTick = -Infinity;
+        dirty = true; ensureAtlas(); kick();
+      },
       show(on) {
         visible = !!on;
         tour.last = 0;   // the tour clock pauses while hidden
@@ -546,14 +589,20 @@
       resize: onResize,
       // Point the camera at a gate, district, slot or wall id and hold there (the simulation: the district under
       // attack). Returns false for an unknown id. tour() goes back to touring the gates.
-      lookAt(id) {
+      lookAt(id, instant = false) {
         const t = findTarget(id); if (!t) return false;
-        tour.pin = id; if (!rm && tour.pos) moveTo(clampPos(t)); else tour.pos = clampPos(t);
+        manual = false;
+        tour.pin = id; if (!instant && !rm && tour.pos) moveTo(clampPos(t)); else { tour.pos = clampPos(t); tour.mode = 'hold'; }
         kick(); return true;
       },
       tour() {
-        if (!tour.pin) return;
-        tour.pin = null; tour.mode = 'hold'; tour.until = tour.clock + CAM.pauseMs; kick();
+        if (!tour.pin && !manual) return;
+        if (manual) tour.i = -1;
+        manual = false; tour.pin = null; tour.mode = 'hold'; tour.until = tour.clock + CAM.pauseMs; kick();
+      },
+      findAttack() {
+        const target = waveUnits[0]?.target;
+        return !!target && this.lookAt(target, true);
       },
       setUnits(list) { units = arr(list); dirty = true; kick(); },
       onLayer(name, fn) {

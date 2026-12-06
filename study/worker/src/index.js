@@ -1,3 +1,4 @@
+import '../../data/town.js';
 import '../../js/api.js';
 /* Outpost Worker + Durable Object `World` (single instance "main").
    Public-hosting rules:

@@ -19,6 +19,7 @@
     if (siege) { try { siege.setState(s); } catch (e) { console.warn('siege.setState failed', e); } }
     if (mayor) { try { mayor.setState(s); } catch (e) { console.warn('mayor.setState failed', e); } }
     apply();
+    renderWorkshop();
   }
 
   const desk = Study.desk.mount(root, api, { onState: push });
@@ -60,6 +61,67 @@
   section.appendChild(toggle);
   toggle.addEventListener('click', () => { peek = !peek; apply(); });
 
+  const controls = document.createElement('div');
+  controls.className = 'siege-controls';
+  controls.hidden = true;
+  controls.innerHTML = '<span>Drag or use arrow keys</span><button type="button" class="find-attack">Find attackers</button><button type="button" class="resume-tour">Resume tour</button>';
+  controls.querySelector('.resume-tour').addEventListener('click', () => siege?.tour());
+  const findAttack = controls.querySelector('.find-attack');
+  findAttack.addEventListener('click', () => { findAttack.title = siege?.findAttack() ? '' : 'The next wave is still approaching.'; });
+  section.appendChild(controls);
+
+  const workshop = document.createElement('section');
+  workshop.className = 'defence-workshop';
+  workshop.innerHTML = '<h2>Workshop</h2><p class="workshop-scrap"></p><label>Wall or gate <select></select></label> <button type="button" class="workshop-repair">Repair · 5 scrap</button><p class="workshop-note" role="status"></p>';
+  root.querySelector('.crew').appendChild(workshop);
+  const targets = [...(window.STUDY_TOWN?.walls || []), ...(window.STUDY_TOWN?.gates || [])];
+  const select = workshop.querySelector('select'), repair = workshop.querySelector('.workshop-repair');
+  const note = workshop.querySelector('.workshop-note');
+  const hp = id => latest?.siege?.hp?.[id] ?? window.STUDY_TOWN?.demo?.hp?.[id] ?? 1;
+  const scrap = () => latest?.siege?.scrap ?? latest?.totals?.scrap ?? 0;
+  let actionPending = false;
+  for (const target of targets) {
+    const option = document.createElement('option');
+    option.value = target.id;
+    select.appendChild(option);
+  }
+  function renderWorkshop() {
+    const locked = !api || api.access === 'watching';
+    workshop.querySelector('.workshop-scrap').textContent = `${scrap()} scrap available`;
+    for (const option of select.options) {
+      const target = targets.find(x => x.id === option.value);
+      const district = window.STUDY_TOWN.districts.find(x => x.id === target.district)?.name || '';
+      option.textContent = `${district} · ${target.id} · ${Math.round(hp(target.id) * 100)}%`;
+    }
+    repair.disabled = locked || actionPending || !select.value || hp(select.value) >= 1 || scrap() < 5;
+    for (const crew of latest?.crew || []) {
+      const row = root.querySelector(`[data-crew="${crew.id}"]`);
+      if (!row) continue;
+      let btn = row.querySelector('.crew-upgrade');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'crew-upgrade';
+        btn.addEventListener('click', () => perform(() => api.upgradeCrew(crew.id), `${crew.name} upgraded.`));
+        row.appendChild(btn);
+      }
+      const max = (crew.rank || 0) >= StudyRules.MAX_RANK, cost = StudyRules.upgradeCost(crew);
+      btn.textContent = max ? 'Max upgrade' : `Upgrade · ${cost} scrap`;
+      btn.setAttribute('aria-label', `${crew.name}: ${btn.textContent}`);
+      btn.disabled = locked || actionPending || max || scrap() < cost;
+    }
+  }
+  async function perform(action, success) {
+    if (actionPending) return;
+    actionPending = true;
+    renderWorkshop();
+    try { desk.render(await action()); note.textContent = success; }
+    catch (err) { note.textContent = err.message || 'The change could not be saved.'; }
+    finally { actionPending = false; renderWorkshop(); }
+  }
+  repair.addEventListener('click', () => perform(() => api.repair(select.value), 'Defence repaired.'));
+  select.addEventListener('change', renderWorkshop);
+
   function apply() {
     const base = phase === 'focus' ? 'siege' : 'mayor';
     const v = peek ? (base === 'siege' ? 'mayor' : 'siege') : base;
@@ -69,8 +131,10 @@
     toggle.setAttribute('aria-pressed', String(peek));
     toggle.title = v === 'siege' ? 'Show the mayor\'s map' : 'Show the defence view';
     desk.canvas.setAttribute('aria-label', phase === 'focus'
-      ? `${town} under siege: your towers and crew hold the walls while you focus.`
-      : `${town} from above, quiet for now.`);
+      ? `${town} under siege: drag or use arrow keys to move around.`
+      : `${town} from above. Drag or use arrow keys to move around.`);
+    controls.hidden = v !== 'siege' || !siege;
+    findAttack.hidden = phase !== 'focus';
     if (v === view) return;
     view = v;
     root.dataset.view = v;
@@ -90,6 +154,7 @@
     }
   }
   apply();
+  renderWorkshop();
 
   Study.app = { desk, get state() { return latest; }, get view() { return view; }, get peek() { return peek; } };
   if (!api) return;
