@@ -4,20 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Outpost · study desk</title>
+  <title>Clinkerwick — Mayor’s desk</title>
   <link rel="stylesheet" href="css/desk.css">
+  <link rel="stylesheet" href="css/mayor.css">
 </head>
 <body>
-  <!-- js/desk.js builds the desk inside #desk (so the test pages share the exact same markup). -->
+  <!-- js/desk.js builds the desk inside #desk (so the test pages share the exact same markup).
+       js/main.js puts the mayor's map (js/mayor.js) and the defence view (js/siege.js) in its window.
+       The v0.1 outpost files (js/outpost.js, js/atlas.js, data/outpost.*) stay on disk but are no longer loaded. -->
   <div id="desk" class="desk" data-phase="idle"></div>
-  <noscript><p class="noscript">The study desk needs JavaScript.</p></noscript>
+  <noscript><p class="noscript">The mayor’s desk needs JavaScript.</p></noscript>
 
-  <script src="assets/atlas/world.js"></script>
-  <script src="assets/atlas/robots.js"></script>
-  <script src="data/outpost.js"></script>
+  <script src="../portfolio/assets/atlas/manifest.js"></script>
+  <script src="assets/atlas/siege.js"></script>
+  <script src="assets/atlas/horde.js"></script>
+  <script src="data/town.js"></script>
+  <script src="data/names.js"></script>
   <script src="js/api.js"></script>
-  <script src="js/atlas.js"></script>
-  <script src="js/outpost.js"></script>
+  <script src="js/hpbar.js"></script>
+  <script src="js/iso.js"></script>
+  <script src="js/isoatlas.js"></script>
+  <script src="js/siege.js"></script>
+  <script src="js/mayor.js"></script>
   <script src="js/desk.js"></script>
   <script src="js/main.js"></script>
 </body>

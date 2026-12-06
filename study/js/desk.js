@@ -1,4 +1,5 @@
-/* Study desk (agent SC): timer card, planner corkboard, shift report, crew strip, status chip.
+/* The mayor's desk (v0.1 agent SC; v0.2 copy by agent I): timer card, planner corkboard, shift report, crew strip,
+   status chip, and the window (js/main.js fills it with the mayor's map or the defence view).
    Classic script, attaches Study.desk. Uses Study.api (CONTRACTS §3); never talks to the network itself. */
 (function () {
   'use strict';
@@ -16,6 +17,10 @@
   const motionOK = () => !reduced.matches && typeof Element.prototype.animate === 'function';
   const anim = (el, frames, opts) => (motionOK() && el ? el.animate(frames, opts) : null);
   const done = a => (a ? a.finished.catch(() => {}) : Promise.resolve());
+  // the town's name (data/names.js, else data/town.js); read when the script runs, after the data scripts
+  const TOWN = String((window.STUDY_NAMES && window.STUDY_NAMES.town) || (window.STUDY_TOWN && window.STUDY_TOWN.meta && window.STUDY_TOWN.meta.name) || 'Clinkerwick');
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const TITLE_IDLE = `${TOWN} — Mayor’s desk`;
 
   function fmt(ms) {
     const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
@@ -26,7 +31,7 @@
   /* ------------------------------------------------------------------ markup */
   const TEMPLATE = `
   <header class="desk-head">
-    <h1 class="brand"><span class="brand-ribbon">Outpost</span><span class="brand-sub">study desk</span></h1>
+    <h1 class="brand"><span class="brand-ribbon">${esc(TOWN)}</span><span class="brand-sub">Mayor’s desk</span></h1>
     <div class="head-right">
       <p class="chip" data-ref="chip" data-mode="pending"><span class="chip-dot" aria-hidden="true"></span><span data-ref="chipText">Connecting…</span></p>
       <div class="access" data-ref="access" hidden>
@@ -44,10 +49,10 @@
   </header>
 
   <section class="window" aria-labelledby="window-h">
-    <h2 id="window-h" class="sr-only">The outpost</h2>
+    <h2 id="window-h" class="sr-only">${esc(TOWN)}</h2>
     <div class="window-frame" data-ref="frame">
-      <canvas id="outpost" data-ref="canvas" role="img" aria-label="The outpost, seen through the window."></canvas>
-      <p class="window-empty" data-ref="windowEmpty" hidden>The outpost is still being built.<br>Your timer and planner work without it.</p>
+      <canvas id="outpost" data-ref="canvas" role="img" aria-label="${esc(TOWN)}, seen through the window."></canvas>
+      <p class="window-empty" data-ref="windowEmpty" hidden>${esc(TOWN)} is still being drawn.<br>Your timer and planner work without it.</p>
     </div>
     <span class="tape tape-tl" aria-hidden="true"></span><span class="tape tape-br" aria-hidden="true"></span>
   </section>
@@ -235,8 +240,8 @@
       if (a !== 'watching' && formOpen) closeUnlock(false);
       const off = state && state.auth === 'off';
       $.watchNote.hidden = !locked;
-      $.watchNote.textContent = off ? 'Watching the outpost. This desk is read-only for now.'
-        : 'Watching the outpost. Unlock the desk to start a focus or change tasks.';
+      $.watchNote.textContent = off ? `Watching ${TOWN}. This desk is read-only for now.`
+        : `Watching ${TOWN}. Unlock the desk to start a focus or change tasks.`;
       $.unlockBtn.disabled = off;
       setup.querySelectorAll('input').forEach(el => { el.disabled = locked; });
       $.addInput.disabled = locked; $.addForm.querySelector('button').disabled = locked;
@@ -273,13 +278,13 @@
         $.watchNote.textContent = st === 401 ? 'That password didn’t work. The desk is still read-only.'
           : st === 429 ? 'Too many wrong passwords. Try again in a minute.'
             : st === 503 ? 'This desk is read-only right now (no password set on the server).'
-              : 'Couldn’t reach the outpost server. Please try again.';
+              : 'Couldn’t reach the server. Please try again.';
         anim($.unlockForm, [{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
       }).finally(() => { $.pwGo.disabled = false; });
     });
     $.lockBtn.addEventListener('click', () => {
       api.lock(); applyAccess(); focusSafe($.unlockBtn);
-      $.watchNote.textContent = 'Locked. The password is gone from this browser; you can still watch the outpost.';
+      $.watchNote.textContent = `Locked. The password is gone from this browser; you can still watch ${TOWN}.`;
     });
 
     /* ---------- timer actions ---------- */
@@ -341,9 +346,8 @@
       $.phaseName.textContent = phase === 'focus' ? 'Focus' : phase === 'break' ? (s.session.longBreak ? 'Long break' : 'Break') : 'Idle';
       $.phaseSub.textContent = phase === 'idle' ? 'ready when you are'
         : `until ${clock.format(new Date(s.session.phaseEndsAt - offset))}`;
-      $.canvas.setAttribute('aria-label', phase === 'focus' ? 'The outpost: your crew is holding the barricade while you focus.'
-        : phase === 'break' ? 'The outpost: the crew is resting by the campfire.'
-          : 'The outpost: the crew is patrolling the walls.');
+      $.canvas.setAttribute('aria-label', phase === 'focus' ? `${TOWN} under siege: your towers and crew hold the walls while you focus.`
+        : `${TOWN} from above, quiet for now.`);
       updateSetup();
       renderTasks();
       renderReport();
@@ -372,7 +376,7 @@
       if (force || text !== lastShown) {
         lastShown = text;
         $.countdown.textContent = text;
-        document.title = phase === 'idle' ? 'Outpost · study desk' : `${text} ${phase === 'focus' ? 'Focus' : 'Break'} · Outpost`;
+        document.title = phase === 'idle' ? TITLE_IDLE : `${text} ${phase === 'focus' ? 'Focus' : 'Break'} · ${TOWN}`;
       }
       $.barFill.style.width = (frac * 100).toFixed(2) + '%';
     }
@@ -406,7 +410,7 @@
       if (!state && mode !== 'none') return;
       $.chip.dataset.mode = mode;
       $.chipText.textContent = mode === 'server' ? 'Synced to server' : mode === 'local' ? 'Local mode' : 'Offline';
-      $.chip.title = mode === 'server' ? 'Your sessions and tasks are kept by the outpost server.'
+      $.chip.title = mode === 'server' ? 'Your sessions and tasks are kept on the server.'
         : 'The server isn’t reachable, so everything is saved in this browser.';
     }
 

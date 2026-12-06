@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>M-mayor · the mayor's map</title>
+  <link rel="stylesheet" href="../css/desk.css">
+  <link rel="stylesheet" href="../css/mayor.css">
+  <!--
+    Test page for the mayor's map (agent M). Uses ../data/town.js when ?real is given, otherwise a small fake town
+    that follows CONTRACTS-v0.2 §3. Query: ?real, ?nonames (no STUDY_NAMES), ?nohp (no Study.hpbar), ?breach (a west wall at 0 hp),
+    ?w=<px> (frame width), ?h=<px> (frame height).
+  -->
+  <style>
+    body { margin: 0; padding: 24px; }
+    .frame { position: relative; margin: 0 auto; width: min(100%, 1036px); height: 642px;
+      background: var(--window-bg); border-style: solid; border-width: 8px 8px 10px 8px;
+      border-image: url("../assets/ui/frame_cardboard@2x.png") 48 48 60 48 / 16px 16px 20px 16px / 8px 8px 10px 8px stretch; }
+    @media (max-width: 699.98px) { body { padding: 8px; } .frame { height: auto; } }
+  </style>
+</head>
+<body>
+  <script src="../../portfolio/assets/atlas/manifest.js"></script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search);
+      if (q.has('real')) document.write('<script src="../data/town.js"><\/script>');
+      if (!q.has('nonames')) document.write('<script src="../data/names.js"><\/script>');
+    }());
+  </script>
+  <script>
+    (function () {
+      'use strict';
+      const q = new URLSearchParams(location.search);
+      if (window.STUDY_TOWN) return;
+      const range = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };
+      const line = (pts) => pts;
+      window.STUDY_TOWN = {
+        meta: { name: 'Fake Town', gridW: 36, gridH: 36, tileW: 64, tileH: 32, seed: 1 },
+        core: { id: 'hall', gridX: 17, gridY: 17, pieceId: 'bld_clocktower' },
+        districts: [
+          { id: 'd-north', name: 'District 1', rects: [[6, 6, 24, 7]], color: '#b08d57' },
+          { id: 'd-west', name: 'District 2', rects: [[6, 13, 7, 10]], color: '#8fa688' },
+          { id: 'd-east', name: 'District 3', rects: [[23, 13, 7, 10]], color: '#c98a5a' },
+          { id: 'd-sw', name: 'District 4', rects: [[6, 23, 12, 7]], color: '#7f9db0' },
+          { id: 'd-se', name: 'District 5', rects: [[18, 23, 12, 7]], color: '#b8a24c' },
+          { id: 'd-centre', name: 'District 6', rects: [[13, 13, 10, 10]], color: '#c9837c' }
+        ],
+        streets: [
+          { type: 'pavement', path: [[7, 7], [28, 7], [28, 28], [7, 28], [7, 7]] },
+          { type: 'pavement', path: [[17, 6], [17, 16]] },
+          { type: 'pavement', path: [[6, 18], [16, 18]] },
+          { type: 'pavement', path: [[19, 18], [29, 18]] },
+          { type: 'pavement', path: [[11, 29], [11, 25], [17, 25], [17, 19]] },
+          { type: 'pavement', path: [[24, 29], [24, 25], [17, 25]] },
+          { type: 'rail', path: [[6, 11], [29, 11]] }
+        ],
+        buildings: [
+          { id: 'b1', pieceId: 'bld_pub', gridX: 9, gridY: 8, district: 'd-north' },
+          { id: 'b2', pieceId: 'bld_bakery', gridX: 12, gridY: 8, district: 'd-north' },
+          { id: 'b3', pieceId: 'bld_market', gridX: 20, gridY: 8, district: 'd-north' },
+          { id: 'b4', pieceId: 'bld_bank', gridX: 24, gridY: 8, district: 'd-north' },
+          { id: 'b5', pieceId: 'bld_tenement', gridX: 9, gridY: 14, district: 'd-west' },
+          { id: 'b6', pieceId: 'bld_postoffice', gridX: 9, gridY: 20, district: 'd-west' },
+          { id: 'b7', pieceId: 'bld_factory', gridX: 25, gridY: 14, district: 'd-east' },
+          { id: 'b8', pieceId: 'bld_laboratory', gridX: 25, gridY: 20, district: 'd-east' },
+          { id: 'b9', pieceId: 'bld_coachhouse', gridX: 13, gridY: 26, district: 'd-sw' },
+          { id: 'b10', pieceId: 'bld_tenement', gridX: 8, gridY: 23, district: 'd-sw' },
+          { id: 'b11', pieceId: 'bld_station', gridX: 20, gridY: 26, district: 'd-se' },
+          { id: 'b12', pieceId: 'bld_skydock', gridX: 26, gridY: 23, district: 'd-se' },
+          { id: 'b13', pieceId: 'bld_pub', gridX: 14, gridY: 14, district: 'd-centre' },
+          { id: 'b14', pieceId: 'bld_bakery', gridX: 20, gridY: 20, district: 'd-centre' }
+        ],
+        props: [
+          { pieceId: 'prop_tree', gridX: 14, gridY: 21 }, { pieceId: 'prop_tree', gridX: 21, gridY: 14 },
+          { pieceId: 'prop_bush', gridX: 15, gridY: 21 }, { pieceId: 'prop_tree', gridX: 8, gridY: 26 },
+          { pieceId: 'prop_lamp', gridX: 16, gridY: 16 }, { pieceId: 'prop_tree', gridX: 27, gridY: 26 }
+        ],
+        lanes: [
+          { id: 'lane-n', district: 'd-north', path: [[14, 0], [14, 2], [17, 2], [17, 4]], target: 'gate-n' },
+          { id: 'lane-w', district: 'd-west', path: [[0, 21], [2, 21], [2, 18], [4, 18]], target: 'gate-w' },
+          { id: 'lane-e', district: 'd-east', path: [[35, 14], [33, 14], [33, 18], [31, 18]], target: 'gate-e' },
+          { id: 'lane-sw', district: 'd-sw', path: [[6, 35], [6, 33], [11, 33], [11, 31]], target: 'gate-sw' },
+          { id: 'lane-se', district: 'd-se', path: [[29, 35], [29, 33], [24, 33], [24, 31]], target: 'gate-se' }
+        ],
+        walls: [
+          { id: 'wall-n1', district: 'd-north', axis: 'x', gridX: 5, gridY: 5, length: 12, maxHp: 200 },
+          { id: 'wall-n2', district: 'd-north', axis: 'x', gridX: 18, gridY: 5, length: 13, maxHp: 200 },
+          { id: 'wall-w1', district: 'd-west', axis: 'y', gridX: 5, gridY: 6, length: 12, maxHp: 200 },
+          { id: 'wall-w2', district: 'd-west', axis: 'y', gridX: 5, gridY: 19, length: 11, maxHp: 200 },
+          { id: 'wall-e1', district: 'd-east', axis: 'y', gridX: 30, gridY: 6, length: 12, maxHp: 200 },
+          { id: 'wall-e2', district: 'd-east', axis: 'y', gridX: 30, gridY: 19, length: 11, maxHp: 200 },
+          { id: 'wall-s1', district: 'd-sw', axis: 'x', gridX: 5, gridY: 30, length: 6, maxHp: 200 },
+          { id: 'wall-s2', district: 'd-sw', axis: 'x', gridX: 12, gridY: 30, length: 6, maxHp: 200 },
+          { id: 'wall-s3', district: 'd-se', axis: 'x', gridX: 18, gridY: 30, length: 6, maxHp: 200 },
+          { id: 'wall-s4', district: 'd-se', axis: 'x', gridX: 25, gridY: 30, length: 6, maxHp: 200 }
+        ],
+        gates: [
+          { id: 'gate-n', district: 'd-north', axis: 'x', gridX: 17, gridY: 5, maxHp: 300 },
+          { id: 'gate-w', district: 'd-west', axis: 'y', gridX: 5, gridY: 18, maxHp: 300 },
+          { id: 'gate-e', district: 'd-east', axis: 'y', gridX: 30, gridY: 18, maxHp: 300 },
+          { id: 'gate-sw', district: 'd-sw', axis: 'x', gridX: 11, gridY: 30, maxHp: 300 },
+          { id: 'gate-se', district: 'd-se', axis: 'x', gridX: 24, gridY: 30, maxHp: 300 }
+        ],
+        slots: [
+          { id: 's-n1', district: 'd-north', gridX: 15, gridY: 7 }, { id: 's-n2', district: 'd-north', gridX: 19, gridY: 7 }, { id: 's-n3', district: 'd-north', gridX: 8, gridY: 6 },
+          { id: 's-w1', district: 'd-west', gridX: 7, gridY: 16 }, { id: 's-w2', district: 'd-west', gridX: 7, gridY: 20 },
+          { id: 's-e1', district: 'd-east', gridX: 28, gridY: 16 }, { id: 's-e2', district: 'd-east', gridX: 28, gridY: 20 },
+          { id: 's-sw1', district: 'd-sw', gridX: 9, gridY: 29 }, { id: 's-sw2', district: 'd-sw', gridX: 13, gridY: 29 },
+          { id: 's-se1', district: 'd-se', gridX: 22, gridY: 29 }, { id: 's-se2', district: 'd-se', gridX: 26, gridY: 29 }, { id: 's-se3', district: 'd-se', gridX: 28, gridY: 25 }
+        ].map(s => Object.assign({ allowed: ['gunner', 'gatling', 'cannon', 'tesla', 'searchlight'] }, s)),
+        demo: {
+          defences: [
+            { slot: 's-n1', type: 'gunner', level: 1, hp: 120, maxHp: 120 },
+            { slot: 's-n2', type: 'gatling', level: 2, hp: 90, maxHp: 150 },
+            { slot: 's-w1', type: 'cannon', level: 1, hp: 160, maxHp: 160 },
+            { slot: 's-e2', type: 'tesla', level: 3, hp: 40, maxHp: 140 },
+            { slot: 's-sw2', type: 'searchlight', level: 1, hp: 100, maxHp: 100 },
+            { slot: 's-se2', type: 'gunner', level: 2, hp: 110, maxHp: 120 }
+          ],
+          hp: { 'wall-n1': 0.8, 'gate-n': 0.45, 'wall-e2': 0.3, 'gate-sw': 0.9, 'wall-s4': 0.55 }
+        }
+      };
+    }());
+    if (new URLSearchParams(location.search).has('breach')) { const t = window.STUDY_TOWN; t.demo.hp[(t.walls.find(w => /w/.test(w.id.split('-')[1])) || t.walls[0]).id] = 0; }
+  </script>
+  <script>if (!new URLSearchParams(location.search).has('nohp')) document.write('<script src="../js/hpbar.js"><\/script>');</script>
+  <script src="../js/mayor.js"></script>
+
+  <div class="frame" id="frame"><div id="host"></div></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const f = document.getElementById('frame');
+    if (q.has('w')) f.style.width = q.get('w') + 'px';
+    if (q.has('h')) f.style.height = q.get('h') + 'px';
+    Study.mayor.mount(document.getElementById('host'), () => null);
+  </script>
+</body>
+</html>

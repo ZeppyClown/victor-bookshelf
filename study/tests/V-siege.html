@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V · defence view test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1913; color: #e9dcc0; font: 13px system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  canvas#siege { display: block; width: 100%; height: 100%; }
+  #bar { position: fixed; left: 8px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; }
+  #bar button { font: inherit; padding: 3px 8px; }
+  body.framed #stage { inset: 56px 40px 40px 40px; border: 2px solid #555; }
+  body.shot #bar { display: none; }
+</style></head>
+<body>
+<div id="bar">
+  <button data-hp="demo">demo hp</button><button data-hp="full">all intact</button><button data-hp="broken">all breached</button>
+  <button data-units="1">fake units</button><button id="hide">hide/show</button><span id="info"></span>
+</div>
+<div id="stage"><canvas id="siege"></canvas></div>
+<script>
+/* Query flags (the Playwright runner sets what exists on disk):
+   ?fake  use the built-in fake town instead of data/town.js   ?siege ?horde ?real ?hpbar  load those optional scripts
+   ?framed  put the canvas in a smaller frame (resize test)    ?shot  hide the buttons */
+const q = new URLSearchParams(location.search);
+if (q.has('framed')) document.body.classList.add('framed');
+if (q.has('shot')) document.body.classList.add('shot');
+const load = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); });
+
+// ---- a small fake town matching CONTRACTS-v0.2 §3 (used until data/town.js exists, or with ?fake) ----
+function fakeTown() {
+  const T = { meta: { name: 'Fakewick', gridW: 36, gridH: 36, tileW: 64, tileH: 32, seed: 1 }, core: { id: 'hall', gridX: 17, gridY: 17, pieceId: 'bld_clocktower' },
+    districts: [], streets: [], buildings: [], props: [], lanes: [], walls: [], gates: [], slots: [], demo: { defences: [], hp: {} } };
+  const a = 6, b = 29, g = 16;                         // ring 6..29, gates at 16 on every side
+  T.streets.push({ type: 'pavement', path: [[g, a + 1], [g, b - 1]] }, { type: 'pavement', path: [[a + 1, g], [b - 1, g]] },
+    { type: 'rail', path: [[8, 24], [27, 24]] }, { type: 'pavement', path: [[8, 14], [14, 14]] }, { type: 'pavement', path: [[19, 14], [27, 14]] });
+  T.lanes.push({ id: 'ln', district: 'd', path: [[g, 0], [g, a - 1]], target: 'gate-n' }, { id: 'ls', district: 'd', path: [[g, b + 1], [g, 35]], target: 'gate-s' },
+    { id: 'lw', district: 'd', path: [[0, g], [a - 1, g]], target: 'gate-w' }, { id: 'le', district: 'd', path: [[b + 1, g], [35, g]], target: 'gate-e' });
+  const W = (id, ax, gx, gy, len, hp) => T.walls.push({ id, district: 'd', axis: ax, gridX: gx, gridY: gy, length: len, maxHp: hp || 200 });
+  W('wall-n1', 'x', a, a, g - a); W('wall-n2', 'x', g + 1, a, b - g);
+  W('wall-s1', 'x', a, b, g - a); W('wall-s2', 'x', g + 1, b, b - g);
+  W('wall-w1', 'y', a, a + 1, g - a - 1); W('wall-w2', 'y', a, g + 1, b - g - 1);
+  W('wall-e1', 'y', b, a + 1, g - a - 1); W('wall-e2', 'y', b, g + 1, b - g - 1);
+  T.gates.push({ id: 'gate-n', district: 'd', axis: 'x', gridX: g, gridY: a, maxHp: 300 }, { id: 'gate-s', district: 'd', axis: 'x', gridX: g, gridY: b, maxHp: 300 },
+    { id: 'gate-w', district: 'd', axis: 'y', gridX: a, gridY: g, maxHp: 300 }, { id: 'gate-e', district: 'd', axis: 'y', gridX: b, gridY: g, maxHp: 300 });
+  const B = (piece, x, y) => T.buildings.push({ id: 'b' + (T.buildings.length + 1), pieceId: piece, gridX: x, gridY: y, district: 'd' });
+  [['bld_pub', 8, 8], ['bld_bakery', 11, 8], ['bld_tenement', 8, 11], ['bld_bank', 11, 11],
+   ['bld_postoffice', 19, 8], ['bld_coachhouse', 22, 8], ['bld_laboratory', 19, 11], ['bld_market', 24, 11],
+   ['bld_factory', 19, 20], ['bld_station', 22, 20], ['bld_skydock', 25, 25], ['bld_tenement', 19, 25],
+   ['bld_bakery', 8, 18], ['bld_pub', 11, 18], ['bld_bank', 8, 25], ['bld_market', 12, 21]].forEach(x => B(...x));
+  [[15, 9], [17, 9], [15, 13], [17, 13], [15, 20], [17, 20], [7, 15], [7, 17], [28, 15], [28, 17], [15, 27], [17, 27], [14, 15], [19, 15], [14, 17]]
+    .forEach(([x, y], i) => T.props.push({ pieceId: i < 12 ? 'prop_lamp' : 'prop_bench', gridX: x, gridY: y }));
+  [[8, 7], [13, 13], [26, 22], [21, 17], [10, 16], [27, 18]].forEach(([x, y]) => T.props.push({ pieceId: 'prop_tree', gridX: x, gridY: y }));
+  [[12, 16], [13, 16], [20, 16], [21, 16]].forEach(([x, y]) => T.props.push({ pieceId: 'prop_barrels', gridX: x, gridY: y }));
+  const S = (id, x, y) => T.slots.push({ id, district: 'd', gridX: x, gridY: y, allowed: ['gunner', 'gatling', 'cannon', 'tesla', 'searchlight'] });
+  S('s-n1', 14, 7); S('s-n2', 18, 7); S('s-e1', 28, 14); S('s-e2', 28, 18); S('s-s1', 14, 28); S('s-s2', 18, 28); S('s-w1', 7, 14); S('s-w2', 7, 18);
+  T.demo.defences = [{ slot: 's-n1', type: 'gunner', level: 1, hp: 1, maxHp: 1 }, { slot: 's-n2', type: 'gatling', level: 2, hp: 60, maxHp: 100 },
+    { slot: 's-e1', type: 'cannon', level: 3, hp: 1, maxHp: 1 }, { slot: 's-s1', type: 'tesla', level: 2, hp: 25, maxHp: 100 }, { slot: 's-w1', type: 'searchlight', level: 1, hp: 1, maxHp: 1 }];
+  T.demo.hp = { 'wall-n1': 0.8, 'wall-n2': 0.4, 'gate-n': 0.45, 'wall-e1': 0, 'wall-s1': 0.6, 'gate-e': 1, 'wall-w2': 0.2, 'gate-w': 0, 'wall-s2': 0.55 };
+  return T;
+}
+
+(async function () {
+  const P = '../', loads = [];
+  await load('../../portfolio/assets/atlas/manifest.js');
+  if (q.has('siege')) await load(P + 'assets/atlas/siege.js');
+  if (q.has('horde')) await load(P + 'assets/atlas/horde.js');
+  if (q.has('real') && !q.has('fake')) await load(P + 'data/town.js');
+  if (!window.STUDY_TOWN) window.STUDY_TOWN = fakeTown();
+  if (q.has('hpbar')) await load(P + 'js/hpbar.js');
+  for (const f of ['iso', 'isoatlas', 'siege']) await load(P + 'js/' + f + '.js');
+  const canvas = document.getElementById('siege');
+  let state = {};
+  Study.siege.mount(canvas, () => state);
+  Study.siege.show(true);
+  window.__ready = true;
+
+  const T = window.STUDY_TOWN;
+  document.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => {
+    const m = b.dataset.hp, hp = {};
+    if (m !== 'demo') [...T.walls, ...T.gates].forEach(w => (hp[w.id] = m === 'full' ? 1 : 0));
+    state = m === 'demo' ? {} : { siege: { hp, defences: T.demo.defences } };
+    Study.siege.setState(state);
+  });
+  document.querySelector('[data-units]').onclick = () => {
+    const g = T.gates[0], u = [];
+    for (let i = 0; i < 5; i++) u.push({ id: 'z' + i, pieceId: 'hz_small_walk_se', gx: g.gridX + 0.5 + (i % 2) * 0.3, gy: g.gridY - 1 - i * 0.7, frame: i, hp: 3 + i, maxHp: 8 });
+    Study.siege.setUnits(u);
+  };
+  let on = true; document.getElementById('hide').onclick = () => Study.siege.show(on = !on);
+})();
+</script>
+</body></html>

@@ -1,3 +1,11 @@
+# QA — Clinkerwick desk and defence preview (v0.2)
+
+- **55/55 browser checks passed** in local file mode and against a local Worker. Coverage included desktop and touch-phone view changes, keyboard notes, the focus and break timer, server unlock and lock, pixel scaling, camera drift, reduced motion, and clean console and network logs.
+- **9/9 local rules groups passed**, including task rewards, Singapore midnight rollover, reconnect, and desk access.
+- **Art review:** reviewed the town in desktop and phone framing, and inspected the walls, gates, five tower families, zombies, and robots at enlarged pixel scale. Lengthened the lower-tier Gatling barrels. Repacked the horde's 504×4530 texture into 1024×1167 while keeping frame strips and death aliases intact.
+- **Final atlas checks:** the 52 siege IDs and 96 horde IDs match their browser manifests. All frame rectangles are in bounds and nonempty. A separate Chromium check drew all six unit types from the rebuilt atlas without console errors.
+- The defence view uses demonstration health values. The deterministic battle, damage, and repair simulation belongs to the next increment.
+
 # QA — city block, close camera, public-hosting lock (2026-12-06)
 
 Chromium via Playwright 1.64. Server mode on spare ports: `tests/qa-city.cjs` starts `wrangler dev` on **:8797**

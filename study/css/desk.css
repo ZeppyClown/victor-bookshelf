@@ -133,12 +133,12 @@ button, input { font: inherit; color: inherit; }
   aspect-ratio: 8 / 5;
   background: var(--window-bg); background-clip: padding-box;
   /* frame_cardboard, slice 48 48 60 48 (@2x) drawn at 1/3; half of it is drawn outside the box (outset)
-     so the canvas keeps the width it needs for a 2x outpost at 1440 px */
+     so the canvas keeps as much width as it can */
   border-style: solid; border-color: var(--ink); border-width: 8px 8px 10px 8px;
   border-image: url("../assets/ui/frame_cardboard@2x.png") 48 48 60 48 / 16px 16px 20px 16px / 8px 8px 10px 8px stretch;
 }
 @media (min-width: 1024px) { .window-frame { aspect-ratio: auto; } }
-/* phones: a slightly taller window so the palisade gets a bigger whole-number zoom (js/outpost.js camera) */
+/* phones: a slightly taller window, so the 1x crop round a gate shows its towers too (js/siege.js camera) */
 @media (max-width: 599.98px) { .window-frame { aspect-ratio: 4 / 3; } }
 #outpost { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 .window-empty {
@@ -407,4 +407,32 @@ button, input { font: inherit; color: inherit; }
 }
 @media (max-width: 420px) {
   .stats { grid-template-columns: 1fr 1fr; }
+  /* phones: the town name is long, so the subtitle tucks under the ribbon and the status chip keeps its row */
+  .brand { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .brand-sub { font-size: 12px; padding-left: 12px; margin-bottom: 10px; }   /* clear of the window tape */
 }
+
+/* ------------------------------------------------------------------ v0.2 window views (agent M) */
+/* mayor view: the window shows a baize blotter with the paper map (css/mayor.css); focus: the defence canvas */
+.window-frame > .mayor-host { z-index: 0; }
+.desk[data-view="mayor"] .window-frame { background-color: #3f5f4f; }
+@media (max-width: 699.98px) {
+  .desk[data-view="mayor"] .window-frame { aspect-ratio: auto; }
+}
+.view-toggle {
+  position: absolute; z-index: 2; top: -15px; right: 22px;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 5px 14px 6px;
+  font: 13px/1 var(--font-display); letter-spacing: .02em; color: var(--ink);
+  background: var(--cream); border: 2px solid var(--ink); border-radius: 9px;
+  box-shadow: 0 3px 0 var(--ink); cursor: pointer; transform: rotate(1.2deg);
+}
+.view-toggle::before {
+  content: ""; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%;
+  background: var(--sage);
+}
+.view-toggle[data-to="siege"]::before { background: var(--orange); }
+.view-toggle:hover { background: #fffaf1; }
+.view-toggle:active { transform: rotate(1.2deg) translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.view-toggle[aria-pressed="true"] { background: var(--mustard); }
+@media (max-width: 599.98px) { .view-toggle { top: -12px; right: 12px; font-size: 12px; min-height: 28px; padding: 4px 10px 5px; } }

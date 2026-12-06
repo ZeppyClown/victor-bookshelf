@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>H — Health bars check</title>
+<style>
+  body {
+    margin: 0;
+    padding: 20px 24px;
+    background: #d9c5a0;
+    font: 13px/1.4 system-ui, -apple-system, sans-serif;
+    color: #3a2a26;
+  }
+  h1 { margin: 0 0 12px; font-size: 16px; }
+  h2 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: #5b433a; }
+  .card {
+    background: #f4ebd4;
+    border: 2px solid #7b5f4c;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    display: inline-block;
+  }
+  canvas {
+    display: block;
+    background: #4e5e4a;
+    image-rendering: pixelated;
+    border-radius: 3px;
+  }
+  .svg-grid {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 12px 18px;
+    align-items: center;
+  }
+  .svg-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .meta {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #5b433a;
+  }
+</style>
+</head>
+<body>
+  <h1>Study.hpbar — Canvas &amp; Ink SVG Check</h1>
+
+  <div class="card">
+    <h2>Canvas (Hollow Creek assets, scales 1, 2, 3 × fracs 0, 0.2, 0.45, 0.8, 1)</h2>
+    <canvas id="cv" width="660" height="220"></canvas>
+    <div class="meta" id="canvas-status">Loading assets…</div>
+  </div>
+  <br>
+  <div class="card">
+    <h2>Ink SVG bars (opts.style = 'ink')</h2>
+    <div class="svg-grid" id="ink-svgs"></div>
+    <h2>Pixel SVG bars (default style)</h2>
+    <div class="svg-grid" id="px-svgs"></div>
+  </div>
+
+  <script src="../js/hpbar.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var fracs = [0, 0.2, 0.45, 0.8, 1];
+    var scales = [1, 2, 3];
+    var cv = document.getElementById('cv');
+    var ctx = cv.getContext('2d');
+
+    function renderCanvas(modeLabel) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#4e5e4a';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+
+      // Column headers
+      ctx.fillStyle = '#f4ebd4';
+      ctx.font = '11px monospace';
+      ctx.textAlign = 'center';
+      fracs.forEach(function (f, ci) {
+        var cx = 96 + ci * 124;
+        ctx.fillText('frac=' + f, cx, 18);
+      });
+
+      var rowY = 30;
+      scales.forEach(function (sc) {
+        ctx.fillStyle = '#f4ebd4';
+        ctx.textAlign = 'left';
+        ctx.fillText('scale ' + sc + 'x', 10, rowY + 5 * sc + 4);
+
+        fracs.forEach(function (f, ci) {
+          var cx = 96 + ci * 124;
+          var w = 36 * sc;
+          Study.hpbar.draw(ctx, cx, rowY, w, f, { scale: sc, hideFull: false });
+        });
+        rowY += 10 * sc + 18;
+      });
+
+      // Fallback row + hideFull default check
+      ctx.fillStyle = '#f4ebd4';
+      ctx.textAlign = 'left';
+      ctx.fillText('fallback 2x', 10, rowY + 14);
+      fracs.forEach(function (f, ci) {
+        var cx = 96 + ci * 124;
+        Study.hpbar.draw(ctx, cx, rowY, 72, f, { scale: 2, hideFull: false, fallback: true });
+      });
+
+      rowY += 34;
+      ctx.fillStyle = '#f4ebd4';
+      ctx.textAlign = 'left';
+      ctx.fillText('hideFull=true', 10, rowY + 9);
+      fracs.forEach(function (f, ci) {
+        var cx = 96 + ci * 124;
+        Study.hpbar.draw(ctx, cx, rowY, 48, f, { scale: 1 });
+      });
+
+      document.getElementById('canvas-status').textContent = modeLabel;
+    }
+
+    // Render SVG bars
+    var inkWrap = document.getElementById('ink-svgs');
+    var pxWrap = document.getElementById('px-svgs');
+    fracs.forEach(function (f) {
+      var c1 = document.createElement('div');
+      c1.className = 'svg-cell';
+      c1.innerHTML = Study.hpbar.html(f, { style: 'ink', width: 92, height: 15 }) +
+        '<span>frac=' + f + '</span>';
+      inkWrap.appendChild(c1);
+
+      var c2 = document.createElement('div');
+      c2.className = 'svg-cell';
+      c2.innerHTML = Study.hpbar.html(f, { width: 92, height: 12 }) +
+        '<span>frac=' + f + '</span>';
+      pxWrap.appendChild(c2);
+    });
+
+    renderCanvas('Initial draw (fallback)');
+    Study.hpbar.whenReady(function () {
+      renderCanvas('Rendered with Hollow Creek assets/ui/hp/*.png');
+      window.HPBAR_READY = true;
+    });
+  })();
+  </script>
+</body>
+</html>
