@@ -39,7 +39,7 @@ Cold-cache Chrome loaded the site with 75 ms latency and a 200,000 B/s download 
 
 - Matched all 18 titles and years against the deployed shelf and its book data endpoint. The 12 films marked hidden on the shelf are included in the town. The project keeps the source links as supplied. [Film and building inventory](FILMS.md)
 - Mekai Games is credited. The assets folder contains one packed atlas, its manifests, and two local fonts with licences. The kit ZIP and loose kit files are absent. [Asset credits](../CREDITS.md)
-- The GitHub Pages path is `/leon-vasari-shelf/portfolio/`. The release check still requires the JavaScript budget, real-device verification, and confirmation of the individual entry destinations. The owner decisions are the flagship, the hidden films and books, and the town name.
+- The GitHub Pages path is `/victor-bookshelf/portfolio/`. The release check still requires the JavaScript budget, real-device verification, and confirmation of the individual entry destinations. The owner decisions are the flagship, the hidden films and books, and the town name.
 
 ## Traffic update
 

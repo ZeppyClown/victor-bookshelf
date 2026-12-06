@@ -11,7 +11,7 @@ same time in the same folder (`/Users/victorchua/Documents/book/portfolio`) with
 - **Do not run `git commit`, `git stash`, `git checkout`, `git reset` or anything that changes git state.** Other agents
   are editing the same checkout. The coordinator commits at the end.
 - **Classic scripts, no ES modules.** The site must run when `index.html` is opened from `file://` and from GitHub Pages
-  (`https://zeppyclown.github.io/leon-vasari-shelf/portfolio/`). Each file is an IIFE that attaches to one global
+  (`https://zeppyclown.github.io/victor-bookshelf/portfolio/`). Each file is an IIFE that attaches to one global
   namespace: `window.Town = window.Town || {}; Town.iso = {...}`. Load order in `index.html`:
   `iso.js, atlas.js, town.js, renderer.js, fx.js, audio.js, ui.js, minimap.js, input.js, main.js`.
 - Because `fetch()` fails on `file://`, data files are ALSO shipped as scripts: `data/town.js` sets

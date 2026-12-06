@@ -9,7 +9,7 @@ python3 -m http.server 8000
 
 Open `http://localhost:8000/`. Drag to pan, scroll or pinch to zoom, and open the Directory to search. Click a building to open its shelf link. On touchscreens, tap once to select it and again to open the link.
 
-The GitHub Pages target is the [portfolio folder in the existing shelf site](https://zeppyclown.github.io/leon-vasari-shelf/portfolio/). The folder needs no build step. See [release QA](docs/QA.md) for deployment status.
+The GitHub Pages target is the [portfolio folder in the existing shelf site](https://zeppyclown.github.io/victor-bookshelf/portfolio/). The folder needs no build step. See [release QA](docs/QA.md) for deployment status.
 
 ## Add a film or book
 
