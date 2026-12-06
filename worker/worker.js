@@ -1,6 +1,14 @@
 // Shelf sync + Gemini "add a book" agent. Secrets: GEMINI_KEY, EDIT_PASSWORD. KV binding: SHELF.
 const SHELVES = ['read', 'rec', 'reading'];
 const MOTIFS = ['sun', 'waves', 'mountain', 'rings', 'stripes', 'moon', 'tree', 'grid'];
+const STYLES = ['solid', 'band', 'frame', 'dark', 'paper'], TYPES = ['serif', 'sans', 'italic'];
+const DESIGN_RULES = `Design (so every book on the shelf looks different, like its real edition):
+- cover: the dominant background colour of the book's best-known English cover, as #RRGGBB.
+- ink: the colour of the title lettering on that cover, as #RRGGBB.
+- accent and accent2: two other colours from that cover, as #RRGGBB. Do not default to blue and red; use the real cover's colours.
+- style: how the spine looks. solid = spine filled with the cover colour; band = pale paper spine with cover-coloured bands at top and bottom; frame = pale spine with a cover-coloured border; dark = black spine; paper = pale spine with coloured title. Pick the one closest to the real book.
+- type: title lettering. serif = classic serif capitals; sans = bold modern sans-serif capitals; italic = elegant serif italic, mixed case.
+- motif: the simple shape that best evokes the book.`;
 
 const SYSTEM = `You catalogue real, published books for a personal bookshelf website.
 The user may name one book or several (separated by commas, semicolons, "and" or new lines). Return one entry in "books" per requested book, in the order given, at most 8.
@@ -12,8 +20,8 @@ Rules:
 - synopsis: one sentence, at most 170 characters, no spoilers, in the calm tone of a museum caption.
 - credit: one sentence naming author and any co-author or origin (e.g. based on a lecture).
 - link: an official https URL strongly associated with the book (author talk on YouTube or the publisher/author page) only if you are certain it exists, otherwise "".
-- accent and accent2: two hex colours that evoke the book's real cover, legible on cream paper (#E6DBC4); accent darker.
-- motif: the simple shape that best evokes the book.`;
+
+` + DESIGN_RULES;
 
 const BOOK = {
   type: 'OBJECT',
@@ -22,9 +30,17 @@ const BOOK = {
     year: { type: 'INTEGER' }, genre: { type: 'STRING' }, pages: { type: 'INTEGER' },
     synopsis: { type: 'STRING' }, credit: { type: 'STRING' }, link: { type: 'STRING' },
     accent: { type: 'STRING' }, accent2: { type: 'STRING' }, motif: { type: 'STRING', enum: MOTIFS },
+    cover: { type: 'STRING' }, ink: { type: 'STRING' }, style: { type: 'STRING', enum: STYLES }, type: { type: 'STRING', enum: TYPES },
   },
-  required: ['found', 'title', 'author', 'year', 'genre', 'pages', 'synopsis', 'credit', 'link', 'accent', 'accent2', 'motif'],
+  required: ['found', 'title', 'author', 'year', 'genre', 'pages', 'synopsis', 'credit', 'link', 'accent', 'accent2', 'motif', 'cover', 'ink', 'style', 'type'],
 };
+// Design only, for books added before the design fields existed.
+const LOOK = { type: 'OBJECT', properties: { id: { type: 'STRING' }, accent: { type: 'STRING' }, accent2: { type: 'STRING' }, motif: { type: 'STRING', enum: MOTIFS },
+  cover: { type: 'STRING' }, ink: { type: 'STRING' }, style: { type: 'STRING', enum: STYLES }, type: { type: 'STRING', enum: TYPES } },
+  required: ['id', 'accent', 'accent2', 'motif', 'cover', 'ink', 'style', 'type'] };
+const LOOK_SCHEMA = { type: 'OBJECT', properties: { books: { type: 'ARRAY', items: LOOK } }, required: ['books'] };
+const LOOK_SYSTEM = `You design book spines for a personal bookshelf website. For each book given (id, title, author), recall its best-known English cover (use Google Search if unsure) and return its design, keeping the given id.
+` + DESIGN_RULES;
 const SCHEMA = { type: 'OBJECT', properties: { books: { type: 'ARRAY', items: BOOK } }, required: ['books'] };
 
 // Gemini 4 Hydrogen limits: 1,000 requests/minute, 10,000/day (resets at midnight Pacific). We stay under them ourselves.
@@ -35,10 +51,28 @@ async function quota(env) {
   const day = pacificDay(), now = Date.now();
   return { day, used: q.day === day ? q.used || 0 : 0, recent: (q.recent || []).filter(t => now - t < 60000) };
 }
+// Counts one Gemini request before it is made (so failed calls count too); returns {fail: [body, status]} when over the limit.
+async function spend(env) {
+  const q = await quota(env), info = quotaInfo(q);
+  if (!info.left) return { fail: [{ error: `All ${RPD} Gemini requests for today are used. They reset at midnight Pacific time.`, quota: info }, 429] };
+  if (info.waitSec) return { fail: [{ error: `Gemini allows ${RPM} requests a minute. Try again in ${info.waitSec}s.`, quota: info }, 429] };
+  q.used++; q.recent.push(Date.now());
+  await env.SHELF.put('quota', JSON.stringify(q));
+  return q;
+}
 const quotaInfo = q => ({ left: Math.max(0, RPD - q.used), limit: RPD, waitSec: q.recent.length >= RPM ? Math.ceil((60000 - (Date.now() - q.recent[0])) / 1000) : 0 });
 
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(String(v).trim()) ? String(v).trim() : d;
+// Accepts #RRGGBB, RRGGBB, #RGB, #RRGGBBAA and rgb(r,g,b); anything else gives d.
+const hex = (v, d = '') => {
+  const raw = String(v ?? '').trim(), m = raw.match(/^rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/i);
+  let h = m ? m.slice(1, 4).map(x => Math.min(255, +x).toString(16).padStart(2, '0')).join('') : raw.replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.replace(/./g, '$&$&');
+  if (/^[0-9a-f]{8}$/i.test(h)) h = h.slice(0, 6);
+  return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toUpperCase() : d;
+};
+const look = g => ({ pal: [hex(g.accent), hex(g.accent2)], motif: MOTIFS.includes(g.motif) ? g.motif : 'sun',
+  bg: hex(g.cover), ink: hex(g.ink), st: STYLES.includes(g.style) ? g.style : '', ty: TYPES.includes(g.type) ? g.type : '' });
 
 async function loadState(env) {
   return (await env.SHELF.get('state', 'json')) || { assign: {}, books: [], v: 0 };
@@ -90,19 +124,19 @@ async function verifyLogin(env, body, allowed) {
 }
 
 // Google Search grounding lets Gemini find books newer than its training data; plain call is the fallback.
-async function askGemini(env, query, search = true) {
+async function askGemini(env, query, search = true, system = SYSTEM, schema = SCHEMA) {
   const model = env.GEMINI_MODEL || 'gemini-4-hydrogen';
   const r = await fetch(`${env.GEMINI_BASE || "https://generativelanguage.googleapis.com"}/v1beta/models/${model}:generateContent`, {
     method: 'POST', signal: AbortSignal.timeout(40000),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
+      systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: query }] }],
       ...(search ? { tools: [{ google_search: {} }] } : {}),
-      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.3 },
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.3 },
     }),
   });
-  if (search && r.status >= 400 && r.status !== 429) return askGemini(env, query, false);
+  if (search && r.status >= 400 && r.status !== 429) return askGemini(env, query, false, system, schema);
   if (r.status === 429) throw new Error('Gemini’s rate limit was reached. Try again in a minute, or tomorrow if today’s requests are used up.');
   if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const j = await r.json();
@@ -162,8 +196,7 @@ function toBook(g, books) {
     syn: str(g.synopsis, 220), cr: str(g.credit, 220) || `Written by ${au}.`,
     url,
     cta: url ? (yt ? 'Watch the talk' : 'Read more') : '',
-    pal: [hex(g.accent, '#1F3FB0'), hex(g.accent2, '#C8432B')],
-    motif: MOTIFS.includes(g.motif) ? g.motif : 'sun',
+    ...look(g),
     ...catFields(g),
   };
 }
@@ -225,11 +258,8 @@ export default {
         const query = str(body.query, 600), shelf = SHELVES.includes(body.shelf) ? body.shelf : 'reading';
         if (!query) return json({ error: 'Type a book title' }, 400);
         if (s.books.length >= 300) return json({ error: 'Shelf is full' }, 400);
-        const q = await quota(env), info = quotaInfo(q);
-        if (!info.left) return json({ error: `All ${RPD} Gemini requests for today are used. They reset at midnight Pacific time.`, quota: info }, 429);
-        if (info.waitSec) return json({ error: `Gemini allows ${RPM} requests a minute. Try again in ${info.waitSec}s.`, quota: info }, 429);
-        q.used++; q.recent.push(Date.now());
-        await env.SHELF.put('quota', JSON.stringify(q));   // count before calling, so failed calls are counted too
+        const q = await spend(env);
+        if (q.fail) return json(...q.fail);
         let g;
         try { g = await askGemini(env, query); }
         catch (e) { return json({ error: e.name === 'TimeoutError' ? 'Gemini took too long to answer. Please try again.' : e.message, quota: quotaInfo(q) }, 502); }
@@ -273,6 +303,22 @@ export default {
         Object.assign(s, await loadState(env));
         for (const [id, u] of done) { const b = s.books.find(x => x.id === id); if (b) Object.assign(b, u); }
         return json({ updated: done.filter(([, u]) => u.src.length).length, of: todo.length, state: await saveState(env, s) });
+      }
+      if (req.method === 'POST' && pathname === '/restyle') {         // one Gemini call designs every book added before spine styles existed
+        const todo = s.books.filter(b => !b.st).slice(0, 25);
+        if (!todo.length) return json({ updated: 0, state: s });
+        const q = await spend(env);
+        if (q.fail) return json(...q.fail);
+        let g;
+        try { g = await askGemini(env, JSON.stringify(todo.map(b => ({ id: b.id, title: b.t, author: b.au }))), true, LOOK_SYSTEM, LOOK_SCHEMA); }
+        catch (e) { return json({ error: e.name === 'TimeoutError' ? 'Gemini took too long to answer. Please try again.' : e.message }, 502); }
+        Object.assign(s, await loadState(env));
+        let updated = 0;
+        for (const d of Array.isArray(g.books) ? g.books : []) {
+          const b = d && s.books.find(x => x.id === d.id && !x.st);
+          if (b) { Object.assign(b, look(d)); b.st = b.st || 'paper'; updated++; }
+        }
+        return json({ updated, state: updated ? await saveState(env, s) : s });
       }
       if (req.method === 'POST' && pathname === '/restore') {
         s.hidden = []; return json(await saveState(env, s));

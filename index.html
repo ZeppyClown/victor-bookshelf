@@ -86,17 +86,26 @@ a{color:var(--ink);text-decoration:none}
 
 /* hand-made art for books without sheet artwork */
 .art{position:absolute;inset:0;overflow:hidden;border-radius:2px;color:var(--ink);
-  background:repeating-linear-gradient(97deg,rgba(90,64,34,.05) 0 1px,transparent 1px 5px),repeating-linear-gradient(3deg,rgba(90,64,34,.04) 0 1px,transparent 1px 7px),radial-gradient(130% 95% at 50% 42%,transparent 55%,rgba(70,46,22,.28)),linear-gradient(#E9DFCA,#E1D5BD);box-shadow:inset 0 0 0 1px rgba(60,40,20,.25)}
+  --bg:#E5DAC3;--deco:linear-gradient(transparent,transparent);color:var(--x,var(--ink));
+  background:repeating-linear-gradient(97deg,rgba(90,64,34,.05) 0 1px,transparent 1px 5px),repeating-linear-gradient(3deg,rgba(90,64,34,.04) 0 1px,transparent 1px 7px),radial-gradient(130% 95% at 50% 42%,transparent 55%,rgba(70,46,22,.28)),var(--deco),linear-gradient(rgba(255,255,255,.08),rgba(0,0,0,.05)),var(--bg);box-shadow:inset 0 0 0 1px rgba(60,40,20,.25)}
+/* spine styles: colours come from genArt() as --bg (paper), --k (cover colour), --t (title), --x (text), --bt (text on bands) */
+.st-band.art-sp{--deco:linear-gradient(var(--k) 0 10.2em,transparent 0 calc(100% - 6.4em),var(--k) 0)}
+.st-band.art-cv{--deco:linear-gradient(var(--k) 0 2.9em,transparent 0 calc(100% - 3.4em),var(--k) 0)}
+.st-band small,.st-band span,.st-band footer,.st-band .badge{color:var(--bt)}
+.st-frame{box-shadow:inset 0 0 0 .6em var(--k),inset 0 0 0 1px rgba(60,40,20,.25)}
+.art-cv.st-frame{box-shadow:inset 0 0 0 .5em var(--k),inset 0 0 0 1px rgba(60,40,20,.25);padding-left:1.9em;padding-right:1.9em}
+.ty-sans b,.ty-sans h3{font-family:var(--sans)!important;font-weight:600!important;letter-spacing:.02em!important}
+.ty-italic b,.ty-italic h3{font-style:italic;text-transform:none!important;letter-spacing:-.01em!important}
 .art svg{display:block}
 .art .badge{border:1.5px solid currentColor;padding:.2em .4em .12em;font-family:var(--serif);font-weight:400;letter-spacing:.02em;line-height:1}
 .art-sp{font-size:calc(var(--ws)*.1);display:flex;flex-direction:column;align-items:center;padding:1.3em 0 1.5em}
 .art-sp svg{width:8em;height:8em;flex:none}
-.art-sp b{writing-mode:vertical-rl;font-family:var(--serif);font-weight:400;font-size:3.6em;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;line-height:1;margin:auto 0;color:var(--ac,var(--cobalt))}
+.art-sp b{writing-mode:vertical-rl;font-family:var(--serif);font-weight:400;font-size:3.6em;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;line-height:1;margin:auto 0;color:var(--t,var(--ac,var(--cobalt)))}
 .art-sp span{font-family:var(--sans);font-weight:600;font-size:.95em;letter-spacing:.18em;margin-bottom:.7em}
 .art-sp .badge{font-size:1.9em}
 .art-cv{font-size:calc(var(--d)*.05);display:flex;flex-direction:column;padding:1.7em 1.5em 1.3em}
 .art-cv small{font-family:var(--sans);font-weight:600;font-size:.62em;letter-spacing:.24em;text-align:center;text-transform:uppercase}
-.art-cv h3{font-family:var(--serif);font-weight:400;font-size:3.6em;line-height:.88;letter-spacing:-.02em;text-transform:uppercase;color:var(--ac,var(--cobalt));text-align:center;margin:.3em 0 .25em;overflow-wrap:break-word;hyphens:none}
+.art-cv h3{font-family:var(--serif);font-weight:400;font-size:3.6em;line-height:.88;letter-spacing:-.02em;text-transform:uppercase;color:var(--t,var(--ac,var(--cobalt)));text-align:center;margin:.3em 0 .25em;overflow-wrap:break-word;hyphens:none}
 .art-cv svg{width:100%;flex:1;min-height:0}
 .art-cv footer{display:flex;justify-content:space-between;align-items:flex-end;margin-top:.6em;font-family:var(--sans);font-weight:600;font-size:.56em;letter-spacing:.16em;text-transform:uppercase}
 .art-cv .badge{font-size:2em}
@@ -425,17 +434,68 @@ const MOTIF={
   tree:(a,b)=>`<rect y="80" width="100" height="20" fill="${b}"/><rect x="46" y="48" width="8" height="34" fill="#141414"/><circle cx="50" cy="38" r="26" fill="${a}"/><circle cx="38" cy="30" r="6" fill="${b}"/>`,
   grid:(a,b)=>[0,1,2].flatMap(r=>[0,1,2].map(c=>`<rect x="${12+c*27}" y="${12+r*27}" width="22" height="22" fill="${(r+c)%2?b:a}"/>`)).join('')
 };
+/* each added book gets its own look: cover colour, spine style, lettering. Books without design data get one from their id. */
+const CREAM='#E6DBC4', INK='#141414', STYLES=['solid','band','frame','dark','paper'], TYPES=['serif','sans','italic'];
+const PALS=[['#0F4C5C','#E36414'],['#2B2D42','#D90429'],['#386641','#F2C14E'],['#5F0F40','#FB8B24'],['#003049','#F77F00'],['#3D405B','#E07A5F'],['#264653','#E9C46A'],['#6A040F','#FFBA08'],['#1D3557','#A8DADC'],['#283618','#DDA15E']];
+const isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+const hsh=s=>[...String(s)].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+const con=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+const readable=(bg,...c)=>c.find(x=>isHex(x)&&con(bg,x)>=3)||(con(bg,INK)>=con(bg,CREAM)?INK:CREAM); // text colour that can be read on bg
+const shows=(bg,c,alt)=>isHex(c)&&con(bg,c)>=1.4?c:alt;                                              // shape colour that stands out from bg
+const CC_KEY='lv-cc-v2';let CC={};try{CC=JSON.parse(localStorage.getItem(CC_KEY))||{};}catch{}
+function look(f){
+  const cc=f.img&&CC[f.img], h=hsh(f.id||f.t);
+  const old=!f.st&&(!f.pal||f.pal[0]==='#1F3FB0'&&f.pal[1]==='#C8432B');   // added before Gemini chose colours properly
+  let [a,b]=old?PALS[h%PALS.length]:f.pal;
+  let k=isHex(f.bg)?f.bg:a, ink=f.ink;
+  if(cc){k=cc.bg;ink=cc.ink||ink;a=cc.pal[0]||a;b=cc.pal[1]||b;}            // the real cover image wins
+  if(!isHex(a))a=k;if(!isHex(b))b=readable(k);
+  const st=cc?'solid':STYLES.includes(f.st)?f.st:STYLES[(h>>>5)%STYLES.length],   // with a real cover, the spine is that cover's colour
+    ty=TYPES.includes(f.ty)?f.ty:TYPES[(h>>>9)%TYPES.length];
+  let bg=CREAM,t,x=INK,bt=INK,m1=a,m2=b;
+  if(st==='solid'){bg=k;t=x=bt=readable(bg,ink,b,a);m1=shows(bg,a===k?b:a,t);m2=shows(bg,b,x);}
+  else if(st==='dark'){bg=lum(k)<.03?k:'#1C1B19';t=readable(bg,ink!==INK&&ink,k,a,b,CREAM);x=bt='#E6DBC4';m1=shows(bg,k,t);m2=shows(bg,b===k?a:b,x);}
+  else if(st==='band'){t=readable(CREAM,k,a,b,ink);bt=readable(k,ink,b,a);m1=shows(k,a===k?b:a,bt);m2=shows(k,b,CREAM);}
+  else{t=readable(CREAM,st==='frame'?k:a,k,a,b,ink);m1=shows(CREAM,a,t);m2=shows(CREAM,b,INK);}
+  return {st,ty,a:m1,b:m2,vars:`--bg:${bg};--k:${k};--t:${t};--x:${x};--bt:${bt}`};
+}
 function genArt(f){
-  const [a,b]=f.pal||['#1F3FB0','#C8432B'], svg=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${(MOTIF[f.motif]||MOTIF.sun)(a,b)}</svg>`;
+  const L=look(f), cls=`st-${L.st} ty-${L.ty}`, svg=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${(MOTIF[f.motif]||MOTIF.sun)(L.a,L.b)}</svg>`;
   const main=f.t.split(/:\s| — | - /)[0], t=esc(main), surname=esc((f.au||'').split(/\s*(?:,|&| and )\s*/)[0].split(' ').pop().toUpperCase());
-  const spf=Math.min(3.6,58/Math.max(1,main.length)).toFixed(2), longest=Math.max(...main.split(/\s+/).map(w=>w.length)), cvf=Math.min(3.6,main.length>18?3.6*18/main.length:3.6,15.5/(.66*longest)).toFixed(2); // longest word must fit on one line
-  return {sp:`<div class="art art-sp" style="--ac:${a}">${svg}<b style="font-size:${spf}em">${t}</b><span>${surname}</span><i class="badge">BOOK</i></div>`,
-    cv:f.img?`<div class="art art-img" style="background-image:url(&quot;${esc(f.img)}&quot;)" role="img" aria-label="Cover of ${t}"></div>`:`<div class="art art-cv" style="--ac:${a}"><small>${esc(f.au)}</small><h3 style="font-size:${cvf}em">${t}</h3>${svg}<footer><span>${esc(f.g)}</span><i class="badge">BOOK</i></footer></div>`};
+  const wide=L.ty==='sans'?1.12:L.ty==='italic'?.82:1;  // sans capitals run wider, italic lower-case narrower
+  const spf=Math.min(3.6,58/wide/Math.max(1,main.length)).toFixed(2), longest=Math.max(...main.split(/\s+/).map(w=>w.length)), cvf=Math.min(3.6,main.length>18?3.6*18/main.length:3.6,15.5/(.66*wide*longest)).toFixed(2); // longest word must fit on one line
+  return {sp:`<div class="art art-sp ${cls}" data-b="${esc(f.id)}" style="${L.vars}">${svg}<b style="font-size:${spf}em">${t}</b><span>${surname}</span><i class="badge">BOOK</i></div>`,
+    cv:f.img?`<div class="art art-img" data-b="${esc(f.id)}" style="background-image:url(&quot;${esc(f.img)}&quot;)" role="img" aria-label="Cover of ${t}"></div>`:`<div class="art art-cv ${cls}" data-b="${esc(f.id)}" style="${L.vars}"><small>${esc(f.au)}</small><h3 style="font-size:${cvf}em">${t}</h3>${svg}<footer><span>${esc(f.g)}</span><i class="badge">BOOK</i></footer></div>`};
 }
 const BOOKS_KEY='lv-books-v1', PW_KEY='lv-pw';
 function addFilm(b){
-  const have=FILMS.findIndex(f=>f.id===b.id);if(have>=0){FILMS[have].gone=false;return have;}
-  ART[b.id]=genArt(b);FILMS.push({...b,art:b.id});return FILMS.length-1;
+  const have=FILMS.findIndex(f=>f.id===b.id);
+  if(have>=0){const f=FILMS[have];f.gone=false;
+    if(f.art===b.id&&LOOKF.some(k=>JSON.stringify(f[k])!==JSON.stringify(b[k]))){Object.assign(f,b);redraw(f);} // restyled on another device
+    sampleCover(f);return have;}
+  ART[b.id]=genArt(b);FILMS.push({...b,art:b.id});sampleCover(b);return FILMS.length-1;
+}
+const LOOKF=['pal','motif','bg','ink','st','ty','img','t','au','g'];
+function redraw(f){
+  ART[f.id]=genArt(f);
+  for(const el of document.querySelectorAll(`.art[data-b="${f.id}"]`))el.outerHTML=el.classList.contains('art-sp')?ART[f.id].sp:ART[f.id].cv;
+}
+// Reads the real cover's main colours (Open Library allows this), so the drawn spine matches the cover beside it.
+function sampleCover(f){
+  if(!f.img||f.img in CC)return;
+  CC[f.img]=null;const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{try{
+    const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=24;c.height=36;x.drawImage(im,0,0,24,36);
+    const d=x.getImageData(0,0,24,36).data,bins=new Map();
+    for(let i=0;i<d.length;i+=4){const key=(d[i]>>5)<<6|(d[i+1]>>5)<<3|d[i+2]>>5,e=bins.get(key)||{n:0,r:0,g:0,b:0};e.n++;e.r+=d[i];e.g+=d[i+1];e.b+=d[i+2];bins.set(key,e);}
+    const cols=[...bins.values()].sort((p,q)=>q.n-p.n).map(e=>'#'+[e.r,e.g,e.b].map(v=>Math.round(v/e.n).toString(16).padStart(2,'0')).join(''));
+    const bg=cols[0],rest=cols.slice(1,10).filter(c=>con(bg,c)>=1.5);
+    if(im.naturalWidth>20)CC[f.img]={bg,ink:[...rest].sort((p,q)=>con(bg,q)-con(bg,p)).find(c=>con(bg,c)>=3)||'',pal:[rest[0]||'',rest.find(c=>c!==rest[0]&&con(rest[0],c)>=1.5)||'']};
+    try{localStorage.setItem(CC_KEY,JSON.stringify(CC));}catch{}
+    if(CC[f.img])redraw(FILMS.find(x=>x.id===f.id)||f);
+  }catch{}};
+  im.src=f.img;
 }
 try{for(const b of JSON.parse(localStorage.getItem(BOOKS_KEY))||[])addFilm(b);}catch{}
 const NOTES_KEY='lv-notes-v1', HIDDEN_KEY='lv-hidden-v1';
@@ -788,7 +848,12 @@ function applyServer(s){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(assignments));localStorage.setItem(BOOKS_KEY,JSON.stringify(s.books));localStorage.setItem(NOTES_KEY,JSON.stringify(NOTES));localStorage.setItem(HIDDEN_KEY,JSON.stringify(s.hidden||[]));}catch{}
   for(const row of ROWS){const nf=filmsFor(row.key);if(nf.join()!==row.films.join())rebuildRow(row,nf);}
 }
-function pull(){if(API)api('GET','/state').then(applyServer,()=>{});}
+let restyling=false;
+function pull(){if(API)api('GET','/state').then(s=>{applyServer(s);restyle(s);},()=>{});}
+function restyle(s){ // books added before spine styles existed get designed once, by whichever unlocked device opens the site first
+  if(restyling||!pw||!s?.books?.some(b=>!b.st))return;
+  restyling=true;api('POST','/restyle',{}).then(r=>applyServer(r.state),()=>{});
+}
 function syncMove(id,to){
   if(!API)return;
   if(!pw){toast('Moved on this device only. Unlock syncing under “+ Add book”.');return;}
