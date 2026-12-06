@@ -85,7 +85,7 @@ a{color:var(--ink);text-decoration:none}
 .cvin-txt:empty{display:none}
 
 /* hand-made art for books without sheet artwork */
-.art{position:absolute;inset:0;overflow:hidden;border-radius:2px;color:var(--ink);
+.art{position:absolute;inset:0;overflow:hidden;border-radius:2px;
   --bg:#E5DAC3;--deco:linear-gradient(transparent,transparent);color:var(--x,var(--ink));
   background:repeating-linear-gradient(97deg,rgba(90,64,34,.05) 0 1px,transparent 1px 5px),repeating-linear-gradient(3deg,rgba(90,64,34,.04) 0 1px,transparent 1px 7px),radial-gradient(130% 95% at 50% 42%,transparent 55%,rgba(70,46,22,.28)),var(--deco),linear-gradient(rgba(255,255,255,.08),rgba(0,0,0,.05)),var(--bg);box-shadow:inset 0 0 0 1px rgba(60,40,20,.25)}
 /* spine styles: colours come from genArt() as --bg (paper), --k (cover colour), --t (title), --x (text), --bt (text on bands) */
@@ -105,12 +105,12 @@ a{color:var(--ink);text-decoration:none}
 .spr{display:block;width:3em;height:.35em;flex:none;margin-top:1.2em;background:var(--t)}
 .art-cv.noart h3{margin:auto 0}
 .art-cv.noart footer{border-top:1.5px solid currentColor;padding-top:.8em}
-.art-sp b{writing-mode:vertical-rl;font-family:var(--serif);font-weight:400;font-size:3.6em;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;line-height:1;margin:auto 0;color:var(--t,var(--ac,var(--cobalt)))}
+.art-sp b{writing-mode:vertical-rl;font-family:var(--serif);font-weight:400;font-size:3.6em;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;line-height:1;margin:auto 0;color:var(--t,var(--cobalt))}
 .art-sp span{font-family:var(--sans);font-weight:600;font-size:.95em;letter-spacing:.18em;margin-bottom:.7em}
 .art-sp .badge{font-size:1.9em}
 .art-cv{font-size:calc(var(--d)*.05);display:flex;flex-direction:column;padding:1.7em 1.5em 1.3em}
 .art-cv small{font-family:var(--sans);font-weight:600;font-size:.62em;letter-spacing:.24em;text-align:center;text-transform:uppercase}
-.art-cv h3{font-family:var(--serif);font-weight:400;font-size:3.6em;line-height:.88;letter-spacing:-.02em;text-transform:uppercase;color:var(--t,var(--ac,var(--cobalt)));text-align:center;margin:.3em 0 .25em;overflow-wrap:break-word;hyphens:none}
+.art-cv h3{font-family:var(--serif);font-weight:400;font-size:3.6em;line-height:.88;letter-spacing:-.02em;text-transform:uppercase;color:var(--t,var(--cobalt));text-align:center;margin:.3em 0 .25em;overflow-wrap:break-word;hyphens:none}
 .art-cv svg{width:100%;flex:1;min-height:0}
 .art-cv footer{display:flex;justify-content:space-between;align-items:flex-end;margin-top:.6em;font-family:var(--sans);font-weight:600;font-size:.56em;letter-spacing:.16em;text-transform:uppercase}
 .art-cv .badge{font-size:2em}
@@ -437,7 +437,6 @@ const hsh=s=>[...String(s)].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>
 const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
 const con=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 const readable=(bg,...c)=>c.find(x=>isHex(x)&&con(bg,x)>=3)||(con(bg,INK)>=con(bg,CREAM)?INK:CREAM); // text colour that can be read on bg
-const shows=(bg,c,alt)=>isHex(c)&&con(bg,c)>=1.4?c:alt;                                              // shape colour that stands out from bg
 const CC_KEY='lv-cc-v4';let CC={};try{CC=JSON.parse(localStorage.getItem(CC_KEY))||{};}catch{}
 function look(f){
   const sp=f.sp&&isHex(f.sp.bg)?f.sp:null, cc=!sp&&f.img&&CC[f.img], h=hsh(f.id||f.t);   // 1 spine Gemini read from the cover, 2 colours sampled from the cover, 3 Gemini's recalled design
@@ -449,12 +448,12 @@ function look(f){
   if(!isHex(a))a=k;if(!isHex(b))b=readable(k);
   const st=sp&&STYLES.includes(sp.st)?sp.st:cc?'solid':STYLES.includes(f.st)?f.st:STYLES[(h>>>5)%STYLES.length],   // with a real cover, the spine is that cover's colour
     ty=sp&&TYPES.includes(sp.ty)?sp.ty:TYPES.includes(f.ty)?f.ty:TYPES[(h>>>9)%TYPES.length];
-  let bg=CREAM,t,x=INK,bt=INK,m1=a,m2=b;
-  if(st==='solid'){bg=k;t=x=bt=readable(bg,ink,b,a);if(sp)x=bt=readable(bg,sp.a,t);m1=shows(bg,a===k?b:a,t);m2=shows(bg,b,x);}
-  else if(st==='dark'){bg=lum(k)<.03?k:'#1C1B19';t=readable(bg,ink!==INK&&ink,k,a,b,CREAM);x=bt='#E6DBC4';m1=shows(bg,k,t);m2=shows(bg,b===k?a:b,x);}
-  else if(st==='band'){t=readable(CREAM,k,a,b,ink);bt=readable(k,ink,b,a);m1=shows(k,a===k?b:a,bt);m2=shows(k,b,CREAM);}
-  else{t=readable(CREAM,st==='frame'?k:a,k,a,b,ink);m1=shows(CREAM,a,t);m2=shows(CREAM,b,INK);}
-  return {st,ty,lc:sp&&sp.up===false,a:m1,b:m2,vars:`--bg:${bg};--k:${k};--t:${t};--x:${x};--bt:${bt}`};
+  let bg=CREAM,t,x=INK,bt=INK;
+  if(st==='solid'){bg=k;t=x=bt=readable(bg,ink,b,a);if(sp)x=bt=readable(bg,sp.a,t);}
+  else if(st==='dark'){bg=lum(k)<.03?k:'#1C1B19';t=readable(bg,ink!==INK&&ink,k,a,b,CREAM);x=bt='#E6DBC4';}
+  else if(st==='band'){t=readable(CREAM,k,a,b,ink);bt=readable(k,ink,b,a);}
+  else{t=readable(CREAM,st==='frame'?k:a,k,a,b,ink);}
+  return {st,ty,lc:sp&&sp.up===false,vars:`--bg:${bg};--k:${k};--t:${t};--x:${x};--bt:${bt}`};
 }
 function genArt(f){
   const L=look(f), cls=`st-${L.st} ty-${L.ty}${L.lc?' lc':''}`, img=f.img?esc(f.img):'';
