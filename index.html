@@ -422,12 +422,12 @@ const FILMS=[
 ];
 const SEC=f=>f.y<1970?'read':f.y<1980?'rec':'reading';
 const N=12;
-const ILL='<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><circle cx="50" cy="42" r="31" fill="#1F3FB0"/><g fill="#E6DBC4"><rect x="14" y="50" width="72" height="2.4"/><rect x="14" y="56" width="72" height="2.4"/><rect x="14" y="62" width="72" height="2.4"/></g><rect x="0" y="73" width="100" height="27" fill="#C8432B"/><rect x="0" y="73" width="100" height="1.6" fill="#141414"/><circle cx="50" cy="45.5" r="4.6" fill="#141414"/><path d="M41 60c0-6 4-9.5 9-9.5s9 3.5 9 9.5z" fill="#141414"/><rect x="35" y="58" width="30" height="4.2" fill="#141414"/><path d="M39 62h22l-3.2 26h-15.6z" fill="#141414"/><rect x="47" y="66" width="6" height="2" fill="#E6DBC4"/></svg>';
-const ART={lecture:{
-  sp:'<div class="art art-sp">'+ILL+'<b>The Last Lecture</b><span>PAUSCH</span><i class="badge">BOOK</i></div>',
-  cv:'<div class="art art-cv"><small>Randy Pausch</small><h3>The Last<br>Lecture</h3>'+ILL+'<footer><span>with Jeffrey Zaslow</span><i class="badge">BOOK</i></footer></div>'}};
-FILMS.push({id:'lecture',art:'lecture',by:'A book by Randy Pausch',t:'The Last Lecture',au:'Randy Pausch',y:2008,g:'Memoir',len:'206 pages',syn:'Facing a terminal diagnosis, a beloved professor shares stories of childhood dreams, family, and the lessons that give a life meaning.',
-  cr:'Written by Randy Pausch with Jeffrey Zaslow, from his 2007 lecture at Carnegie Mellon, “Really Achieving Your Childhood Dreams.”',cta:'Watch the lecture',url:'https://youtu.be/ji5_MqicxSo?is=cqsN6IfDPdvuz3Zz'});
+// The Last Lecture: original 2008 Hyperion hardcover cover (Open Library), spine read from that cover.
+const LECTURE={id:'lecture',art:'lecture',by:'A book by Randy Pausch',t:'The Last Lecture',au:'Randy Pausch',y:2008,g:'Memoir',len:'206 pages',pub:'Hyperion',isbn:'9781401309657',
+  syn:'Dying of pancreatic cancer at 47, a computer science professor turns his final lecture into a book for his three young children: on childhood dreams, helping others reach theirs, and living well.',
+  cr:'Written by Randy Pausch with Jeffrey Zaslow, from his September 2007 lecture at Carnegie Mellon, “Really Achieving Your Childhood Dreams.”',cta:'Watch the lecture',url:'https://youtu.be/ji5_MqicxSo?is=cqsN6IfDPdvuz3Zz',
+  img:'https://covers.openlibrary.org/b/id/6423395-L.jpg',sp:{bg:'#1C2440',t:'#E9DDB4',a:'#E9DDB4',st:'solid',ty:'serif',up:true}};
+const ART={};FILMS.push(LECTURE);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* each added book gets its own look: cover colour, spine style, lettering. Books without design data get one from their id. */
 const CREAM='#E6DBC4', INK='#141414', STYLES=['solid','band','frame','dark','paper'], TYPES=['serif','sans','italic'];
@@ -451,8 +451,8 @@ function look(f){
   let bg=CREAM,t,x=INK,bt=INK;
   if(st==='solid'){bg=k;t=x=bt=readable(bg,ink,b,a);if(sp)x=bt=readable(bg,sp.a,t);}
   else if(st==='dark'){bg=lum(k)<.03?k:'#1C1B19';t=readable(bg,ink!==INK&&ink,k,a,b,CREAM);x=bt='#E6DBC4';}
-  else if(st==='band'){t=readable(CREAM,k,a,b,ink);bt=readable(k,ink,b,a);}
-  else{t=readable(CREAM,st==='frame'?k:a,k,a,b,ink);}
+  else if(st==='band'){t=readable(CREAM,sp&&ink,k,a,b,ink);bt=readable(k,ink,b,a);}
+  else{t=readable(CREAM,sp&&ink,st==='frame'?k:a,k,a,b,ink);}   // a spine read from the cover beats recalled colours
   return {st,ty,lc:sp&&sp.up===false,vars:`--bg:${bg};--k:${k};--t:${t};--x:${x};--bt:${bt}`};
 }
 function genArt(f){
@@ -464,6 +464,7 @@ function genArt(f){
   return {sp:`<div class="art art-sp ${cls}" data-b="${esc(f.id)}" style="${L.vars}${img?'':';--bh:3.4em'}">${top}<b style="font-size:${spf}em">${t}</b><span>${surname}</span><i class="badge">BOOK</i></div>`,
     cv:f.img?`<div class="art art-img" data-b="${esc(f.id)}" style="background-image:url(&quot;${esc(f.img)}&quot;)" role="img" aria-label="Cover of ${t}"></div>`:`<div class="art art-cv noart ${cls}" data-b="${esc(f.id)}" style="${L.vars}"><small>${esc(f.au)}</small><h3 style="font-size:${cvf}em">${t}</h3><footer><span>${esc(f.g)}</span><i class="badge">BOOK</i></footer></div>`};
 }
+ART.lecture=genArt(LECTURE);
 const BOOKS_KEY='lv-books-v1', PW_KEY='lv-pw';
 function addFilm(b){
   const have=FILMS.findIndex(f=>f.id===b.id);
@@ -850,7 +851,7 @@ async function restyle(s){ // done once, by whichever unlocked device opens the 
   if(restyling||!pw||!s?.books)return;restyling=true;
   try{
     if(s.books.some(b=>!b.img&&b.ck!==2)){s=(await api('POST','/enrich',{})).state;applyServer(s);}
-    if(s.books.some(b=>!b.st||b.img&&!b.sp))applyServer((await api('POST','/restyle',{})).state);
+    if(s.books.some(b=>!b.st&&!b.img||b.img&&!isHex(b.sp?.bg)&&(b.sp?.x||0)<3))applyServer((await api('POST','/restyle',{})).state);
   }catch{}
 }
 function syncMove(id,to){
