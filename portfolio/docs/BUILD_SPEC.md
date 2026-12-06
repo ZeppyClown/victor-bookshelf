@@ -1,10 +1,10 @@
-# Leon Vasari — Steampunk Town Portfolio
+# Victor — Steampunk Town Portfolio
 
 ## Build specification for a swarm of coding agents
 
 **Version:** 1.0 — 6 December 2026
 **Status:** Ready to execute. Open decisions are listed in §19; everything else in this document is decided.
-**One-line brief:** A top-down 2.5D isometric steampunk town, rendered in plain Canvas 2D, where every building is one of Leon Vasari's films. The visitor pans and zooms around the town, hovers a building to see the film's name, and clicks its door to open that film. Static files only, hosted on GitHub Pages next to the existing shelf site.
+**One-line brief:** A top-down 2.5D isometric steampunk town, rendered in plain Canvas 2D, where every building is one of Victor's films. The visitor pans and zooms around the town, hovers a building to see the film's name, and clicks its door to open that film. Static files only, hosted on GitHub Pages next to the existing shelf site.
 
 ---
 
@@ -13,7 +13,7 @@
 ### 1.1 What it is
 
 - A single-page website. The whole experience is one canvas showing a small steampunk town from a fixed isometric angle (2:1 dimetric, camera looking down at roughly 30°).
-- The town is a portfolio. Each film in Leon Vasari's filmography gets exactly one building. The building's visual identity should hint at the film (a cinema with a clock tower for the flagship film, a factory, a railway station, an airship dock, a market hall, a bank, a laboratory, a pub, etc.).
+- The town is a portfolio. Each film in Victor's filmography gets exactly one building. The building's visual identity should hint at the film (a cinema with a clock tower for the flagship film, a factory, a railway station, an airship dock, a market hall, a bank, a laboratory, a pub, etc.).
 - Navigation is spatial, not a list: drag to pan, scroll/pinch to zoom, hover for the film title, click the door to open the film.
 - A directory (list of films) and a minimap let visitors jump straight to a building without wandering.
 - It works on desktop, tablet and phone. It degrades gracefully: with JavaScript or canvas unavailable, the page shows a plain list of the same films.
@@ -125,7 +125,7 @@ Updates are free. Start on the free edition; the code must not depend on paid-on
 ## 5. Repository layout
 
 ```
-leon-vasari-town/
+victor-town/
   index.html               # Single page. Canvas + DOM chrome + <noscript> film list.
   css/
     style.css              # All styling. Palette as custom properties (§14).
@@ -162,14 +162,14 @@ Rules: one module, one job (see §17 for ownership). No file imports another fil
 
 ### 6.1 Film data — source of truth
 
-Film titles, years, links (and poster art, if any) come **only** from the existing shelf site, `https://zeppyclown.github.io/leon-vasari-shelf/`. Agent C extracts them (the site is JavaScript-rendered, so use the live browser or the repo if reachable — do not guess from the page title, which only says "Leon Vasari — Filmography"). Every film record keeps its source URL. If a film's link or year cannot be found, the field is `null` and the record carries `"todo": "confirm link"` — never invent a URL.
+Film titles, years, links (and poster art, if any) come **only** from the existing shelf site, `https://zeppyclown.github.io/leon-vasari-shelf/`. Agent C extracts them (the site is JavaScript-rendered, so use the live browser or the repo if reachable — do not guess from the page title, which only says "Victor — Filmography"). Every film record keeps its source URL. If a film's link or year cannot be found, the field is `null` and the record carries `"todo": "confirm link"` — never invent a URL.
 
 ### 6.2 `data/town.json` schema (normative)
 
 ```json
 {
   "meta": {
-    "townName": "Vasari Town",
+    "townName": "Victor Town",
     "gridTileW": 64,
     "gridTileH": 32,
     "gridW": 40,
@@ -436,7 +436,7 @@ If a budget is missed, the fix is to cut work (fewer particles, smaller atlas, l
 
 ## 15. Deployment
 
-- Repo: a new public repo (suggested name `leon-vasari-town`) under the same GitHub account as the shelf (`zeppyclown`), OR a folder in the existing shelf repo — Agent G decides and documents it, but the choice must keep the shelf site working untouched.
+- Repo: a new public repo (suggested name `victor-town`) under the same GitHub account as the shelf (`zeppyclown`), OR a folder in the existing shelf repo — Agent G decides and documents it, but the choice must keep the shelf site working untouched.
 - GitHub Pages serves the site. No build command, no Actions workflow needed (static files). If Actions is used at all, it is only to run the QA checks in §16.
 - Custom domain: optional, later. Do not set one up in v1.
 - Cache: sprites and fonts are content-hashed filenames in v1.1+; in v1, a query-string version (`town-1.png?v=1`) is acceptable.
@@ -563,7 +563,7 @@ Each agent owns the files listed, honours the interfaces in §18, and is done on
 - **Owns:** `README.md`, deployment, QA reports in `docs/QA.md`.
 - **Inputs:** §12, §15, §16.
 - **Work:**
-  1. Decide the repo (new `leon-vasari-town` repo vs folder in the shelf repo) and document the choice; set up GitHub Pages.
+  1. Decide the repo (new `victor-town` repo vs folder in the shelf repo) and document the choice; set up GitHub Pages.
   2. Wire the QA checklist (§16) into a repeatable procedure; run it on desktop Chrome/Safari/Firefox and a mid-range Android phone + iPhone.
   3. Measure the §12 budgets with cold cache and 4G throttling; file a report in `docs/QA.md` with numbers, not adjectives.
   4. Verify the licence constraints (§4.5): no kit ZIP, no unused kit files, `CREDITS.md` present.
@@ -589,7 +589,7 @@ Each agent owns the files listed, honours the interfaces in §18, and is done on
 ## 19. Open decisions (for the owner — everything else is decided)
 
 1. **Film list.** Agent C extracts it from the shelf site, but the owner should confirm the final list and which film is the flagship (gets the clock-tower cinema). If the shelf has films the owner does not want in the town, say so — the town shows only what the owner confirms.
-2. **Town name.** Spec uses "Vasari Town" as a placeholder. The owner may rename it; it is one field in `town.json`.
+2. **Town name.** Spec uses "Victor Town" as a placeholder. The owner may rename it; it is one field in `town.json`.
 3. **Free kit vs full kit.** v1 is built on the free edition (64 pieces). Buying the full kit (€14.99) is recommended before v1.1 if the town needs more than ~6 distinct buildings; the code is written so upgrading is a data change, not a rewrite.
 4. **Film opening behaviour.** Default is a new tab (§9.2). If the owner prefers an in-page modal with blurb + link, say so before Agent E starts — it is a small change early and a refactor late.
 5. **Audio.** Off in v1 (§11). Only add it if the owner wants it.

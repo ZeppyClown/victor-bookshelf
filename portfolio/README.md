@@ -1,6 +1,6 @@
-# Vasari Town
+# Victor Town
 
-Explore Leon Vasari's film and book shelf as an isometric steampunk town. Open `index.html` directly or serve this folder with Python.
+Explore Victor's film and book shelf as an isometric steampunk town. Open `index.html` directly or serve this folder with Python.
 
 ```sh
 cd portfolio

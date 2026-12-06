@@ -1,6 +1,6 @@
 # Films, buildings and the town layout (Agent C)
 
-Generated data: `data/town.json` (+ twin `data/town.js`). Town name: **Vasari Town**, board **32×32** (18 two-by-two buildings
+Generated data: `data/town.json` (+ twin `data/town.js`). Town name: **Victor Town**, board **32×32** (18 two-by-two buildings
 read better here than on a sparse 40×40). Validated against `assets/atlas/manifest.json` and Agent E's
 `Town.town.validate()` — 0 problems.
 

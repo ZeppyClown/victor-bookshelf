@@ -1,4 +1,4 @@
-# Vasari Town integration QA
+# Victor Town integration QA
 
 The town passes the local interaction checks below. The owner requested publication with the outstanding checks documented below. The readable JavaScript exceeds the 60 KB cap, all destinations resolve to the shelf homepage, and the Android hardware check is outstanding.
 

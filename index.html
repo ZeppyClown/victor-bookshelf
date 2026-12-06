@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leon Vasari — Filmography</title>
+<title>Victor — Filmography</title>
 <style>
 @font-face {
   font-family: 'Newsreader';
@@ -293,7 +293,7 @@ body.modal .cursor{visibility:hidden!important}
 
 <header class="top">
   <a class="box lbl back" href="#">Back</a>
-  <div class="logo"><span class="en">LEON VASARI</span></div>
+  <div class="logo"><span class="en">VICTOR</span></div>
   <span class="lbl career">Career 1958–1989</span>
 </header>
 
@@ -321,18 +321,18 @@ body.modal .cursor{visibility:hidden!important}
 <button class="arrow next" aria-label="Next film"><svg viewBox="0 0 18 10" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M13 1 L17 5 L13 9 M17 5 H1"/></svg></button>
 
 <footer class="foot">
-  <span class="lbl">© Leon Vasari. All rights reserved.</span>
+  <span class="lbl">© Victor. All rights reserved.</span>
   <span class="lbl"><a href="#">FB</a> / <a href="#">TW</a></span>
 </footer>
 
 <div id="bookParts" hidden>
-  <div class="bk cvin" aria-hidden="true"><span class="lbl">A Leon Vasari Film</span><span class="cvin-kj"></span><div class="cvin-txt"></div><span class="cvin-logo">Leon Vasari</span></div>
+  <div class="bk cvin" aria-hidden="true"><span class="lbl">A film by Victor</span><span class="cvin-kj"></span><div class="cvin-txt"></div><span class="cvin-logo">Victor</span></div>
   <div class="bk pg" role="dialog" aria-modal="true" aria-label="Book details">
     <div class="pm"><span class="lbl psub"></span></div>
     <div class="pm"><h2 class="ptitle"></h2></div>
     <div class="pm"><span class="lbl pmeta"></span></div>
     <div class="pm"><p class="psyn"></p></div>
-    <div class="pm"><p class="pcred">Written and directed by Leon Vasari.</p></div>
+    <div class="pm"><p class="pcred">Written and directed by Victor.</p></div>
     <div class="pm"><div class="pbtns"><button class="box lbl watch">Watch the film</button><button class="box lbl wrev">Review</button><button class="box lbl pclose">Close</button></div></div>
     <div class="pm"><div class="pmove"><span class="lbl">Move to</span><div class="move-options" role="group" aria-label="Move to shelf"></div></div></div>
     <div class="pm"><div class="prev" hidden><span class="stars"></span><span class="lbl rdate"></span><span class="take"></span></div></div>
@@ -758,9 +758,9 @@ function openBook(){
   {const [main,...rest]=f.t.split(/:\s| — | - /), pt=$('.ptitle');pt.textContent=main;
    if(rest.length){const sub=document.createElement('span');sub.className='psubt';sub.textContent=rest.join(': ');pt.append(sub);}}
   $('.pmeta').textContent=`${f.y} / ${f.g} / ${f.len||(f.m?f.m+' min':'Book')}`;
-  $('.pcred').innerHTML=f.art===f.id?esc(f.cr)+(f.pub&&!f.cr.includes(f.pub)?' Published by '+esc(f.pub)+'.':''):f.cr||'Written and directed by Leon Vasari.';
+  $('.pcred').innerHTML=f.art===f.id?esc(f.cr)+(f.pub&&!f.cr.includes(f.pub)?' Published by '+esc(f.pub)+'.':''):f.cr||'Written and directed by Victor.';
   $('.watch').textContent=(f.cta||'Watch the film').split(' / ')[0];bookFilm=f;
-  $('.cvin>.lbl').textContent=f.by||'A Leon Vasari Film';$('.cvin-logo').style.display=f.by?'none':'';pms[0].style.display='none';
+  $('.cvin>.lbl').textContent=f.by||'A film by Victor';$('.cvin-logo').style.display=f.by?'none':'';pms[0].style.display='none';
   $('.psyn').textContent=f.syn;
   $('.cvin-kj').textContent=f.y;
   plines.forEach(el=>el.getAnimations().forEach(a=>a.cancel()));
@@ -914,7 +914,7 @@ apk.addEventListener('click',async()=>{
     }else{
       say('Follow the Face ID prompt to save a passkey…');
       const o=await api('POST','/pk/reg-options');
-      const c=await navigator.credentials.create({publicKey:{challenge:unb64u(o.challenge),rp:{id:location.hostname,name:'Leon Vasari Shelf'},
+      const c=await navigator.credentials.create({publicKey:{challenge:unb64u(o.challenge),rp:{id:location.hostname,name:'Victor Shelf'},
         user:{id:unb64u(o.userId),name:'Shelf owner',displayName:'Shelf owner'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
         authenticatorSelection:{residentKey:'required',userVerification:'required'},attestation:'none',timeout:60000}});
       const r=c.response;

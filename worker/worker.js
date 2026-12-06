@@ -208,7 +208,7 @@ const sameTitle = (a, b) => { const x = norm(mainTitle(a)), y = norm(mainTitle(b
 const IMG_HOSTS = ['covers.openlibrary.org', 'books.google.com', 'books.googleusercontent.com'];
 const safeImg = u => { try { const x = new URL(String(u).replace(/^http:/, 'https:')); return x.protocol === 'https:' && IMG_HOSTS.includes(x.hostname) ? x.href : ''; } catch { return ''; } };
 async function getJSON(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'leon-vasari-shelf/1.0 (personal bookshelf)' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'victor-shelf/1.0 (personal bookshelf)' } });
   if (!r.ok) throw new Error('catalogue ' + r.status); return r.json();
 }
 async function openLibrary(t, au) {

@@ -88,7 +88,7 @@ Exactly BUILD_SPEC §6.3, plus these optional sprite fields:
 
 BUILD_SPEC §6.2, with these pinned details:
 - `films[]`: `{ id, title, year, url, poster, blurb, buildingId, source, kind, todo? }`. `kind` is `"film"` or `"book"`
-  (the shelf holds Leon Vasari's films and also books he added). Ids are `film-<shelf id>`.
+  (the shelf holds Victor's films and also books he added). Ids are `film-<shelf id>`.
 - `buildings[]`: as §6.2. `pieceId` must exist in the manifest. `door` is `{gridX, gridY}` = the street tile in front of the door.
 - `streets[]`: `{ type: "pavement" | "rail", path: [[x,y],...] }` — consecutive points may be any distance apart
   along one axis (a straight run); the loader expands them to every tile.

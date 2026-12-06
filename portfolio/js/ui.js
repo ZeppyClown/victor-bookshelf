@@ -317,7 +317,7 @@
     var name = state.scene && state.scene.meta && state.scene.meta.townName;
     if (name) {
       document.querySelectorAll('[data-town-name]').forEach(function (n) { n.textContent = name; });
-      document.title = name + ' — Leon Vasari';
+      document.title = name + ' — Victor';
     }
     var loading = $('#loading');
     if (loading) loading.hidden = true;
