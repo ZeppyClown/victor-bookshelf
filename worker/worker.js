@@ -115,7 +115,16 @@ const look = g => ({ pal: [hex(g.accent), hex(g.accent2)],
   bg: hex(g.cover), ink: hex(g.ink), st: STYLES.includes(g.style) ? g.style : '', ty: TYPES.includes(g.type) ? g.type : '' });
 
 async function loadState(env) {
-  return (await env.SHELF.get('state', 'json')) || { assign: {}, books: [], v: 0 };
+  const s = (await env.SHELF.get('state', 'json')) || { assign: {}, books: [], v: 0 };
+  // Serve the corrected cover immediately. The next shelf write persists it.
+  let corrected = false;
+  for (const b of s.books) {
+    if (b.isbn !== '9798995722076' || !isMythOfNormal(b.t, b.au)) continue;
+    Object.assign(b, catFields(MYTH_OF_NORMAL), { sp: null });
+    corrected = true;
+  }
+  if (corrected) s.v = (s.v || 0) + 1;
+  return s;
 }
 async function saveState(env, s) { s.v = (s.v || 0) + 1; await env.SHELF.put('state', JSON.stringify(s)); return s; }
 
@@ -201,11 +210,18 @@ async function track(env, purpose, j, images) {
 }
 
 /* --- book catalogues: Google Books + Open Library verify facts and supply real covers --- */
-const norm = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = v => String(v || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const mainTitle = t => String(t || '').split(/:\s| — | - /)[0];
-const surname = a => norm(String(a || '').split(/,|&| and /)[0]).split(' ').pop();
-const sameTitle = (a, b) => { const x = norm(mainTitle(a)), y = norm(mainTitle(b)); return !!x && !!y && (x === y || x.startsWith(y + ' ') || y.startsWith(x + ' ')); };
-const IMG_HOSTS = ['covers.openlibrary.org', 'books.google.com', 'books.googleusercontent.com'];
+const authorName = a => norm(String(a || '').split(/,|&| (?:and|with) /i)[0]).replace(/\s+(?:md|phd|jr|sr)$/, '');
+const surname = a => authorName(a).split(' ').pop();
+const sameAuthor = (a, b) => !!authorName(a) && authorName(a) === authorName(b);
+const sameTitle = (a, b) => !!norm(mainTitle(a)) && norm(mainTitle(a)) === norm(mainTitle(b));
+const isMythOfNormal = (t, au) => sameTitle(t, 'The Myth of Normal') && sameAuthor(au, 'Gabor Maté');
+const MYTH_OF_NORMAL = {
+  _pub: 'Avery', _isbn: '9780593083888', _src: ['Penguin Random House'],
+  _img: 'https://images.penguinrandomhouse.com/cover/700jpg/9780593083888',
+};
+const IMG_HOSTS = ['covers.openlibrary.org', 'books.google.com', 'books.googleusercontent.com', 'images.penguinrandomhouse.com'];
 const safeImg = u => { try { const x = new URL(String(u).replace(/^http:/, 'https:')); return x.protocol === 'https:' && IMG_HOSTS.includes(x.hostname) ? x.href : ''; } catch { return ''; } };
 async function getJSON(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'victor-shelf/1.0 (personal bookshelf)' } });
@@ -213,7 +229,7 @@ async function getJSON(url) {
 }
 async function openLibrary(t, au) {
   const j = await getJSON(`https://openlibrary.org/search.json?title=${encodeURIComponent(mainTitle(t))}&author=${encodeURIComponent(surname(au))}&limit=8&fields=key,title,author_name,first_publish_year,number_of_pages_median,isbn,cover_i,publisher`);
-  const d = (j.docs || []).find(d => sameTitle(d.title, t) && (d.author_name || []).some(n => surname(n) === surname(au)));
+  const d = (j.docs || []).find(d => sameTitle(d.title, t) && (d.author_name || []).some(n => sameAuthor(n, au)));
   if (!d) return null;
   return { year: d.first_publish_year, pages: d.number_of_pages_median, publisher: d.publisher?.[0], isbn: d.isbn?.find(i => i.length === 13) || d.isbn?.[0],
     img: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : '', url: d.key ? 'https://openlibrary.org' + d.key : '' };
@@ -221,7 +237,8 @@ async function openLibrary(t, au) {
 async function googleBooks(t, au, env) {
   const q = `intitle:${mainTitle(t)} inauthor:${surname(au)}`;
   const j = await getJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8&printType=books${env.BOOKS_KEY ? '&key=' + env.BOOKS_KEY : ''}`);
-  const v = (j.items || []).map(i => i.volumeInfo || {}).find(v => sameTitle(v.title, t) && (v.authors || []).some(n => surname(n) === surname(au)));
+  const matches = (j.items || []).map(i => i.volumeInfo || {}).filter(v => sameTitle(v.title, t) && (v.authors || []).some(n => sameAuthor(n, au)));
+  const v = matches.find(v => v.publisher && v.industryIdentifiers?.some(i => i.type === 'ISBN_13')) || matches[0];
   if (!v) return null;
   const il = v.imageLinks || {};
   return { year: parseInt(v.publishedDate), pages: v.pageCount, publisher: v.publisher, isbn: (v.industryIdentifiers || []).find(i => i.type === 'ISBN_13')?.identifier,
@@ -229,6 +246,7 @@ async function googleBooks(t, au, env) {
 }
 // Returns the Gemini entry with catalogue facts taking priority.
 async function enrich(e, env) {
+  if (isMythOfNormal(e.title, e.author)) return { ...e, year: 2022, pages: 576, ...MYTH_OF_NORMAL };
   const [gb, ol] = await Promise.all([googleBooks(e.title, e.author, env).catch(() => null), openLibrary(e.title, e.author).catch(() => null)]);
   if (!gb && !ol) return e;
   const years = [ol?.year, gb?.year, e.year].filter(y => Number.isInteger(y) && y > 0 && y < 2100);
