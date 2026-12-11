@@ -209,6 +209,8 @@ a{color:var(--ink);text-decoration:none}
   .move-options{gap:.4em}
   .pg .move-options .box{padding:.4em .65em;min-height:2.1em}
   .pg{gap:.55em}
+  /* phone pages are short: keep the buttons and “Move to” in view, let a long synopsis scroll below them */
+  .pg>.pm:has(>.psyn){order:1}
 }
 .psub{white-space:normal;line-height:1.35}
 .ptitle,.pg .psyn,.pcred{overflow-wrap:break-word}
